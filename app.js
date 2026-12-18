@@ -163,7 +163,7 @@ const state = {
   step: 1,
   cart: {},                               // { idProducto: { qty, bacon } } · bacon = nº de adiciones (0 a máx.)
   options: { s1: 0 },                     // adiciones elegidas antes de agregar el producto
-  fields: { house: '', otherCondo: '', notes: '' }
+  fields: { house: '', otherCondo: '', notes: '', sauces: false }
 };
 
 /* ============================================================
@@ -280,6 +280,7 @@ function restoreState() {
       state.fields.house = String(legacyHouse || '').slice(0, 40);
       state.fields.otherCondo = String(saved.fields.otherCondo || '').slice(0, 80);
       state.fields.notes = String(saved.fields.notes || '').slice(0, 240);
+      state.fields.sauces = Boolean(saved.fields.sauces);
     }
 
     const savedStep = Number(saved.step);
@@ -485,9 +486,14 @@ function renderSummary() {
   const list = document.getElementById('summaryList');
   const totalEl = document.getElementById('summaryTotal');
   const dateEl = document.getElementById('summaryDate');
+  const saucesEl = document.getElementById('summarySauces');
   if (!list || !totalEl) return;
 
   const entries = cartEntries();
+
+  if (saucesEl) {
+    saucesEl.hidden = !(entries.length && state.fields.sauces);
+  }
 
   if (dateEl) {
     dateEl.textContent = new Date().toLocaleString('es-CO', {
@@ -716,6 +722,10 @@ function buildOrderMessage(entries) {
     lines.push(`*Casa (Sun Village):* ${state.fields.house}`);
   }
 
+  if (state.fields.sauces) {
+    lines.push('*Salsas:* Con todas las salsas');
+  }
+
   if (state.fields.notes) {
     lines.push(`*Notas:* ${state.fields.notes}`);
   }
@@ -731,10 +741,12 @@ function sendWhatsApp() {
   const houseEl = document.getElementById('house');
   const otherCondoEl = document.getElementById('otherCondo');
   const notesEl = document.getElementById('notes');
+  const saucesEl = document.getElementById('allSauces');
 
   state.fields.house = houseEl ? houseEl.value.trim().slice(0, 40) : state.fields.house;
   state.fields.otherCondo = otherCondoEl ? otherCondoEl.value.trim().slice(0, 80) : state.fields.otherCondo;
   state.fields.notes = notesEl ? notesEl.value.trim().slice(0, 240) : state.fields.notes;
+  state.fields.sauces = saucesEl ? Boolean(saucesEl.checked) : Boolean(state.fields.sauces);
   persist();
 
   const entries = cartEntries();
@@ -802,6 +814,8 @@ function bindEvents() {
   const house = document.getElementById('house');
   const otherCondo = document.getElementById('otherCondo');
   const notes = document.getElementById('notes');
+  const sauces = document.getElementById('allSauces');
+  const saucesToggle = sauces ? sauces.closest('.sauces-toggle') : null;
 
   if (barCta) {
     barCta.addEventListener('click', () => {
@@ -840,6 +854,15 @@ function bindEvents() {
       persist();
     });
   }
+
+  if (sauces) {
+    sauces.addEventListener('change', () => {
+      state.fields.sauces = sauces.checked;
+      if (saucesToggle) saucesToggle.classList.toggle('is-active', sauces.checked);
+      persist();
+      if (state.step === 3) renderSummary();
+    });
+  }
 }
 
 /* ============================================================
@@ -849,9 +872,15 @@ function restoreFieldValues() {
   const house = document.getElementById('house');
   const otherCondo = document.getElementById('otherCondo');
   const notes = document.getElementById('notes');
+  const sauces = document.getElementById('allSauces');
   if (house) house.value = state.fields.house;
   if (otherCondo) otherCondo.value = state.fields.otherCondo;
   if (notes) notes.value = state.fields.notes;
+  if (sauces) {
+    sauces.checked = Boolean(state.fields.sauces);
+    const toggle = sauces.closest('.sauces-toggle');
+    if (toggle) toggle.classList.toggle('is-active', sauces.checked);
+  }
 }
 
 function updateContactLinks() {

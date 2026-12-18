@@ -104,6 +104,11 @@
 
           <div id="summaryList" class="ticket-list" aria-live="polite"></div>
 
+          <div class="ticket-sauces" id="summarySauces" hidden>
+            <span class="ticket-sauces-label">Salsas:</span>
+            <span class="ticket-sauces-value">Con todas las salsas</span>
+          </div>
+
           <div class="ticket-total-row">
             <span>Total a pagar</span>
             <strong id="summaryTotal">$0</strong>
@@ -121,6 +126,15 @@
           <div class="field">
             <label for="otherCondo">¿Pedido de otro condominio cercano? <span class="optional">(opcional)</span></label>
             <input id="otherCondo" name="otherCondo" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Condominio Los Pinos, Casa B4">
+          </div>
+
+          <div class="field sauces-field">
+            <label class="sauces-toggle" for="allSauces">
+              <input type="checkbox" id="allSauces" name="allSauces" aria-describedby="allSaucesHelp">
+              <span class="sauces-track" aria-hidden="true"><span class="sauces-dot"></span></span>
+              <span class="sauces-text">¿Con todas las salsas?</span>
+            </label>
+            <p class="sauces-help" id="allSaucesHelp">Si no las quieres todas, especifícalo en las notas de la cocina.</p>
           </div>
 
           <div class="field">
