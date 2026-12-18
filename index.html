@@ -60,7 +60,7 @@
         <p class="lede">Elige tus favoritos de la brasa. Todo se prepara al momento con ingredientes frescos y ese sabor que se comparte.</p>
         <div class="hero-badges" aria-label="Beneficios">
           <span class="hero-badge">🔥 A la brasa</span>
-          <span class="hero-badge">⏱ 15 a 25 min</span>
+          <span class="hero-badge">⏱ 30 a 45 min</span>
           <span class="hero-badge">🛍️ Para llevar o domicilio</span>
         </div>
       </div>
@@ -114,12 +114,17 @@
         <!-- Datos y envío -->
         <div class="checkout">
           <div class="field">
-            <label for="tower">Torre / Apartamento <span class="optional">opcional</span></label>
-            <input id="tower" name="tower" type="text" maxlength="40" autocomplete="off" placeholder="Ej: Torre 3 · Apto 502">
+            <label for="house">Casa <span class="optional">(opcional)</span></label>
+            <input id="house" name="house" type="text" maxlength="40" autocomplete="off" placeholder="Ej: Casa A12, Casa B5, Casa C3...">
           </div>
 
           <div class="field">
-            <label for="notes">Notas para la cocina <span class="optional">opcional</span></label>
+            <label for="otherCondo">¿Pedido de otro condominio cercano? <span class="optional">(opcional)</span></label>
+            <input id="otherCondo" name="otherCondo" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Condominio Los Pinos, Casa B4">
+          </div>
+
+          <div class="field">
+            <label for="notes">Notas para la cocina <span class="optional">(opcional)</span></label>
             <textarea id="notes" name="notes" rows="4" maxlength="240" placeholder="Ej: sin cebolla, extra salsa, término bien cocido…"></textarea>
           </div>
 
@@ -127,7 +132,7 @@
             <span class="notice-icon" aria-hidden="true">⏱</span>
             <div>
               <strong>Tiempo aproximado de preparación</strong>
-              <p>15 a 25 minutos según pedidos pendientes.</p>
+              <p>30 a 45 minutos como máximo según pedidos pendientes.</p>
             </div>
           </div>
 

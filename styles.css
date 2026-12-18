@@ -593,86 +593,109 @@ h2 {
   color: var(--muted);
 }
 
-/* Interruptor de adicional */
-.addon-toggle {
+/* Selector de adiciones (tocineta 0, 1 o 2) */
+.addon-box {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   padding: 10px 12px;
   border: 1px dashed rgba(232, 185, 104, .3);
   border-radius: 14px;
   background: rgba(255, 122, 51, .055);
-  cursor: pointer;
-  user-select: none;
   transition: background .25s, border-color .25s;
 }
 
-.addon-toggle:hover {
-  background: rgba(255, 122, 51, .09);
-  border-color: rgba(232, 185, 104, .45);
+.addon-box.is-active {
+  border-style: solid;
+  border-color: rgba(255, 122, 51, .55);
+  background: rgba(255, 122, 51, .1);
 }
 
-.addon-toggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.toggle-track {
-  position: relative;
-  flex-shrink: 0;
-  width: 38px;
-  height: 22px;
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .1);
-  transition: background .25s, border-color .25s;
-}
-
-.toggle-dot {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #cbbca8;
-  transition: transform .25s cubic-bezier(.2, .8, .2, 1), background .25s;
-}
-
-.addon-toggle input:checked + .toggle-track {
-  background: linear-gradient(135deg, #ff9a4d, #ff7a33);
-  border-color: transparent;
-}
-
-.addon-toggle input:checked + .toggle-track .toggle-dot {
-  transform: translateX(16px);
-  background: #2a1606;
-}
-
-.addon-toggle input:focus-visible + .toggle-track {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
-}
-
-.addon-text {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.addon-label {
+  flex: 1 1 160px;
+  min-width: 0;
   font-size: .75rem;
-  line-height: 1.3;
+  line-height: 1.35;
   color: var(--text);
 }
 
-.addon-text b {
-  flex-shrink: 0;
+.addon-label b {
   font-weight: 600;
   color: var(--gold);
   white-space: nowrap;
+}
+
+.addon-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid rgba(232, 185, 104, .3);
+  border-radius: 11px;
+  background: rgba(10, 7, 5, .45);
+  transition: border-color .25s, background .25s;
+}
+
+.addon-box.is-active .addon-stepper {
+  border-color: rgba(232, 185, 104, .55);
+  background: rgba(10, 7, 5, .35);
+}
+
+.addon-btn {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .07);
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--cream);
+  transition: background .2s, border-color .2s, transform .15s, opacity .2s, filter .2s;
+}
+
+.addon-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: rgba(232, 185, 104, .2);
+}
+
+.addon-btn:active:not(:disabled) { transform: scale(.92); }
+
+.addon-btn:disabled {
+  opacity: .32;
+  cursor: not-allowed;
+}
+
+.addon-btn-plus {
+  color: #2a1606;
+  background: linear-gradient(135deg, #f6d69b, #e8b968);
+  border-color: transparent;
+}
+
+.addon-btn-plus:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f6d69b, #e8b968);
+  filter: brightness(1.06);
+}
+
+.addon-btn-plus:disabled {
+  color: var(--cream);
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .09);
+}
+
+.addon-count {
+  min-width: 22px;
+  text-align: center;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--gold-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 .dish-foot {
@@ -1129,14 +1152,13 @@ h2 {
 
 .ticket-addon {
   display: inline-block;
-  margin-left: 6px;
+  margin-left: 2px;
   padding: 2px 6px;
   border: 1px solid rgba(255, 122, 51, .32);
   border-radius: 6px;
-  font-size: .58rem;
+  font-size: .62rem;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .02em;
   color: var(--ember);
   vertical-align: 1px;
   white-space: nowrap;
@@ -1265,7 +1287,8 @@ h2 {
 .field label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: .79rem;
   font-weight: 500;
   color: var(--cream);

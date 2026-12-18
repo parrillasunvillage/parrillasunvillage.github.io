@@ -18,9 +18,9 @@ const CONFIG = {
   },
 
   prepTime: {
-    min: 15,
-    max: 25,
-    note: 'según pedidos pendientes'
+    min: 30,
+    max: 45,
+    note: 'como máximo según pedidos pendientes'
   },
 
   currency: 'COP',
@@ -35,7 +35,7 @@ const CONFIG = {
         {
           id: 'h1',
           name: 'Hamburguesa Artesanal',
-          desc: 'Carne premium, pan brioche sellado, cebolla caramelizada e ingredientes frescos.',
+          desc: 'Carne premium, queso fundido, pan brioche sellado, cebolla caramelizada, lechuga y tomate fresco.',
           price: 18000,
           emoji: '🍔',
           tag: 'La clásica'
@@ -59,7 +59,7 @@ const CONFIG = {
         {
           id: 'h4',
           name: 'Hamburguesa Americana',
-          desc: 'Pan brioche, carne, queso americano, tocineta crujiente, Doritos y papas a la francesa.',
+          desc: 'Carne jugosa en pan brioche, queso americano, tocineta crujiente, Doritos y papas a la francesa.',
           price: 26000,
           emoji: '🍔',
           tag: 'Con Doritos'
@@ -74,22 +74,23 @@ const CONFIG = {
         {
           id: 's1',
           name: 'Salchipapa Personal',
-          desc: 'Salchicha americana, papas mixtas criollas y a la francesa, queso.',
+          desc: 'Salchicha americana, papas mixtas (criollas y a la francesa) y queso fundido.',
           price: 12000,
           emoji: '🍟',
           tag: 'Tu antojo',
-          // Interruptor de adicional dentro de la tarjeta
+          // Selector de cantidad de adiciones dentro de la tarjeta (0, 1 o 2)
           addon: {
             id: 'bacon',
             label: 'Adición de tocineta',
             short: 'tocineta',
-            price: 3000
+            price: 3000,
+            max: 2
           }
         },
         {
           id: 's2',
           name: 'Salchipapa Especial (Para 2)',
-          desc: 'Salchicha americana, papas mixtas criollas y a la francesa, queso y tocineta.',
+          desc: 'Para compartir: salchicha americana, papas mixtas (criollas y a la francesa), queso y tocineta.',
           price: 22000,
           emoji: '🍟',
           tag: 'Para compartir'
@@ -160,9 +161,9 @@ const STORAGE_KEY = 'sun-village-kiosk-v1';
 
 const state = {
   step: 1,
-  cart: {},                               // { idProducto: { qty, bacon } }
-  options: { s1: false },                 // opciones elegidas antes de agregar
-  fields: { tower: '', notes: '' }
+  cart: {},                               // { idProducto: { qty, bacon } } · bacon = nº de adiciones (0 a máx.)
+  options: { s1: 0 },                     // adiciones elegidas antes de agregar el producto
+  fields: { house: '', otherCondo: '', notes: '' }
 };
 
 /* ============================================================
@@ -178,11 +179,29 @@ function totalUnits() {
   return Object.values(state.cart).reduce((sum, line) => sum + (line.qty || 0), 0);
 }
 
+function normalizeAddonCount(value, max = 1) {
+  if (value === true) return Math.min(1, max);
+  if (value === false || value === null || value === undefined || value === '') return 0;
+  const count = Math.floor(Number(value));
+  if (!Number.isFinite(count) || count <= 0) return 0;
+  return Math.min(count, Math.max(0, max));
+}
+
+function getAddonCount(id) {
+  const product = PRODUCTS.get(id);
+  const line = state.cart[id];
+  const raw = line ? line.bacon : state.options[id];
+  return normalizeAddonCount(raw, product && product.addon ? product.addon.max : 0);
+}
+
 function unitPrice(id) {
   const product = PRODUCTS.get(id);
   const line = state.cart[id];
   if (!product) return 0;
-  const addonPrice = product.addon && line && line.bacon ? product.addon.price : 0;
+  const addonCount = product.addon && line
+    ? normalizeAddonCount(line.bacon, product.addon.max)
+    : 0;
+  const addonPrice = product.addon ? addonCount * product.addon.price : 0;
   return product.price + addonPrice;
 }
 
@@ -200,12 +219,6 @@ function cartEntries() {
       return { id, product, line, qty: line.qty, unit, subtotal: unit * line.qty };
     })
     .filter(Boolean);
-}
-
-function isAddonSelected(id) {
-  const line = state.cart[id];
-  if (line) return Boolean(line.bacon);
-  return Boolean(state.options[id]);
 }
 
 /* ---------- Persistencia en sessionStorage ---------- */
@@ -240,20 +253,32 @@ function restoreState() {
     if (saved.cart && typeof saved.cart === 'object') {
       Object.keys(saved.cart).forEach(id => {
         const item = saved.cart[id];
-        if (!PRODUCTS.has(id) || !item || !Number.isFinite(Number(item.qty))) return;
+        const product = PRODUCTS.get(id);
+        if (!product || !item || !Number.isFinite(Number(item.qty))) return;
         const qty = Math.max(1, Math.min(99, Math.floor(Number(item.qty))));
-        state.cart[id] = { qty, bacon: Boolean(item.bacon) };
+        state.cart[id] = {
+          qty,
+          // Normaliza también el formato anterior (true/false) a cantidad de adiciones.
+          bacon: product.addon ? normalizeAddonCount(item.bacon, product.addon.max) : 0
+        };
       });
     }
 
     if (saved.options && typeof saved.options === 'object') {
       Object.keys(saved.options).forEach(id => {
-        if (PRODUCTS.has(id)) state.options[id] = Boolean(saved.options[id]);
+        const product = PRODUCTS.get(id);
+        if (!product) return;
+        state.options[id] = product.addon
+          ? normalizeAddonCount(saved.options[id], product.addon.max)
+          : 0;
       });
     }
 
     if (saved.fields && typeof saved.fields === 'object') {
-      state.fields.tower = String(saved.fields.tower || '').slice(0, 40);
+      // "tower" era el nombre anterior del campo; se migra a "house" (Casa).
+      const legacyHouse = saved.fields.house !== undefined ? saved.fields.house : saved.fields.tower;
+      state.fields.house = String(legacyHouse || '').slice(0, 40);
+      state.fields.otherCondo = String(saved.fields.otherCondo || '').slice(0, 80);
       state.fields.notes = String(saved.fields.notes || '').slice(0, 240);
     }
 
@@ -312,6 +337,21 @@ function qtyHTML(id, variant = '') {
   </div>`;
 }
 
+function addonSelectorHTML(product) {
+  const { id, addon } = product;
+  const max = addon.max ?? 1;
+  const short = escapeHTML(addon.short || addon.label);
+
+  return `<div class="addon-box" data-addon-box="${id}">
+    <span class="addon-label" id="addon-label-${id}">${escapeHTML(addon.label)} <b>(+${money(addon.price)} c/u, máx. ${max})</b></span>
+    <div class="addon-stepper" role="group" aria-labelledby="addon-label-${id}">
+      <button type="button" class="addon-btn" data-addon-dec="${id}" aria-label="Quitar una adición de ${short}">−</button>
+      <span class="addon-count" data-addon-count="${id}">0</span>
+      <button type="button" class="addon-btn addon-btn-plus" data-addon-inc="${id}" aria-label="Agregar una adición de ${short}">+</button>
+    </div>
+  </div>`;
+}
+
 function dishCardHTML(product) {
   return `<article class="dish-card" data-card="${product.id}">
     <div class="dish-art">
@@ -324,11 +364,7 @@ function dishCardHTML(product) {
         <span class="dish-price">${money(product.price)}</span>
       </div>
       <p class="dish-desc">${escapeHTML(product.desc)}</p>
-      ${product.addon ? `<label class="addon-toggle">
-        <input type="checkbox" data-addon="${product.id}">
-        <span class="toggle-track" aria-hidden="true"><span class="toggle-dot"></span></span>
-        <span class="addon-text">${escapeHTML(product.addon.label)} <b>+${money(product.addon.price)}</b></span>
-      </label>` : ''}
+      ${product.addon ? addonSelectorHTML(product) : ''}
       <div class="dish-foot">
         <div class="qty-host" data-qty-host="${product.id}"></div>
       </div>
@@ -416,8 +452,21 @@ function refreshCartUI() {
     host.innerHTML = qtyHTML(host.dataset.qtyHost, variant);
   });
 
-  document.querySelectorAll('[data-addon]').forEach(input => {
-    input.checked = isAddonSelected(input.dataset.addon);
+  document.querySelectorAll('[data-addon-box]').forEach(box => {
+    const id = box.dataset.addonBox;
+    const product = PRODUCTS.get(id);
+    const max = product && product.addon ? product.addon.max ?? 1 : 1;
+
+    box.classList.toggle('is-active', getAddonCount(id) > 0);
+    box.querySelectorAll('[data-addon-dec]').forEach(btn => {
+      btn.disabled = getAddonCount(id) <= 0;
+    });
+    box.querySelectorAll('[data-addon-inc]').forEach(btn => {
+      btn.disabled = getAddonCount(id) >= max;
+    });
+    box.querySelectorAll('[data-addon-count]').forEach(el => {
+      el.textContent = String(getAddonCount(id));
+    });
   });
 
   document.querySelectorAll('[data-card]').forEach(card => {
@@ -461,13 +510,16 @@ function renderSummary() {
 
   list.innerHTML = entries.map(entry => {
     const { id, product, line, qty, unit } = entry;
-    const addonTag = product.addon && line.bacon
-      ? `<span class="ticket-addon">+ ${escapeHTML(product.addon.short)}</span>`
+    const addonCount = product.addon
+      ? normalizeAddonCount(line.bacon, product.addon.max)
+      : 0;
+    const addonTag = addonCount > 0
+      ? `<span class="ticket-addon">(+${addonCount} ${escapeHTML(product.addon.short)})</span>`
       : '';
 
     return `<div class="ticket-line">
       <div class="ticket-line-main">
-        <p class="ticket-name">${escapeHTML(product.name)}${addonTag}</p>
+        <p class="ticket-name">${escapeHTML(product.name)} ${addonTag}</p>
         <span class="ticket-unit">${money(unit)} c/u</span>
       </div>
       <div class="ticket-controls">
@@ -573,11 +625,11 @@ function addProduct(id) {
   } else {
     state.cart[id] = {
       qty: 1,
-      bacon: product.addon ? Boolean(state.options[id]) : false
+      bacon: product.addon ? normalizeAddonCount(state.options[id], product.addon.max) : 0
     };
   }
 
-  if (product.addon) state.options[id] = Boolean(state.cart[id].bacon);
+  if (product.addon) state.options[id] = state.cart[id].bacon;
 
   refreshCartUI();
   if (state.step === 3) renderSummary();
@@ -595,7 +647,7 @@ function changeQty(id, delta) {
   line.qty = Math.max(0, Math.min(99, line.qty + delta));
 
   if (line.qty === 0) {
-    state.options[id] = Boolean(line.bacon);
+    state.options[id] = normalizeAddonCount(line.bacon, 99);
     delete state.cart[id];
   }
 
@@ -604,26 +656,27 @@ function changeQty(id, delta) {
   bumpTotal();
 }
 
-function handleAddonChange(input) {
-  const id = input.dataset.addon;
+function changeAddon(id, delta) {
   const product = PRODUCTS.get(id);
   if (!product || !product.addon) return;
 
-  const checked = input.checked;
-  state.options[id] = checked;
+  const max = product.addon.max ?? 1;
+  const current = getAddonCount(id);
+  const next = Math.max(0, Math.min(max, current + delta));
+  if (next === current) return;
 
-  if (state.cart[id]) state.cart[id].bacon = checked;
+  state.options[id] = next;
+  if (state.cart[id]) state.cart[id].bacon = next;
 
   refreshCartUI();
   if (state.step === 3) renderSummary();
   bumpTotal();
 
-  showToast(
-    checked
-      ? `Tocineta agregada (+${money(product.addon.price)})`
-      : 'Tocineta retirada del pedido.',
-    1700
-  );
+  if (next === 0) {
+    showToast('Adición de tocineta retirada.', 1500);
+  } else {
+    showToast(`Adición de tocineta x${next} (+${money(next * product.addon.price)})`, 1600);
+  }
 }
 
 /* ============================================================
@@ -640,8 +693,11 @@ function buildOrderMessage(entries) {
   lines.push('------------------------------');
 
   entries.forEach(entry => {
-    const extra = entry.product.addon && entry.line.bacon
-      ? ` + ${entry.product.addon.short}`
+    const addonCount = entry.product.addon
+      ? normalizeAddonCount(entry.line.bacon, entry.product.addon.max)
+      : 0;
+    const extra = addonCount > 0
+      ? ` (+${addonCount} ${entry.product.addon.short})`
       : '';
     lines.push(`• ${entry.qty} x ${entry.product.name}${extra}`);
     lines.push(`   ${money(entry.unit)} c/u  =  ${money(entry.subtotal)}`);
@@ -651,25 +707,33 @@ function buildOrderMessage(entries) {
   lines.push(`*TOTAL: ${money(cartTotal())} ${CONFIG.currency}*`);
   lines.push(`Unidades: ${units}`);
 
-  if (state.fields.tower) {
-    lines.push(`*Torre / Apartamento:* ${state.fields.tower}`);
+  if (state.fields.otherCondo) {
+    lines.push(`*Ubicación:* Otro condominio cercano - ${state.fields.otherCondo}`);
+    if (state.fields.house) {
+      lines.push(`*Casa (Sun Village):* ${state.fields.house}`);
+    }
+  } else if (state.fields.house) {
+    lines.push(`*Casa (Sun Village):* ${state.fields.house}`);
   }
+
   if (state.fields.notes) {
     lines.push(`*Notas:* ${state.fields.notes}`);
   }
 
   lines.push('');
-  lines.push(`Tiempo aprox. de preparación: ${CONFIG.prepTime.min} a ${CONFIG.prepTime.max} minutos.`);
+  lines.push(`Tiempo aprox. de preparación: ${CONFIG.prepTime.min} a ${CONFIG.prepTime.max} minutos como máximo.`);
   lines.push('¡Gracias por tu pedido! 🔥🍔');
 
   return lines.join('\n');
 }
 
 function sendWhatsApp() {
-  const towerEl = document.getElementById('tower');
+  const houseEl = document.getElementById('house');
+  const otherCondoEl = document.getElementById('otherCondo');
   const notesEl = document.getElementById('notes');
 
-  state.fields.tower = towerEl ? towerEl.value.trim().slice(0, 40) : state.fields.tower;
+  state.fields.house = houseEl ? houseEl.value.trim().slice(0, 40) : state.fields.house;
+  state.fields.otherCondo = otherCondoEl ? otherCondoEl.value.trim().slice(0, 80) : state.fields.otherCondo;
   state.fields.notes = notesEl ? notesEl.value.trim().slice(0, 240) : state.fields.notes;
   persist();
 
@@ -699,6 +763,18 @@ function handleDocumentClick(event) {
     return;
   }
 
+  const addonInc = target.closest('[data-addon-inc]');
+  if (addonInc) {
+    changeAddon(addonInc.dataset.addonInc, 1);
+    return;
+  }
+
+  const addonDec = target.closest('[data-addon-dec]');
+  if (addonDec) {
+    changeAddon(addonDec.dataset.addonDec, -1);
+    return;
+  }
+
   const add = target.closest('[data-add]');
   if (add) {
     addProduct(add.dataset.add);
@@ -717,22 +793,14 @@ function handleDocumentClick(event) {
   }
 }
 
-function handleDocumentChange(event) {
-  const input = event.target instanceof Element
-    ? event.target.closest('[data-addon]')
-    : null;
-
-  if (input) handleAddonChange(input);
-}
-
 function bindEvents() {
   document.addEventListener('click', handleDocumentClick);
-  document.addEventListener('change', handleDocumentChange);
 
   const barCta = document.getElementById('barCta');
   const barSecondary = document.getElementById('barSecondary');
   const sendBtn = document.getElementById('sendWhatsapp');
-  const tower = document.getElementById('tower');
+  const house = document.getElementById('house');
+  const otherCondo = document.getElementById('otherCondo');
   const notes = document.getElementById('notes');
 
   if (barCta) {
@@ -752,9 +820,16 @@ function bindEvents() {
 
   if (sendBtn) sendBtn.addEventListener('click', sendWhatsApp);
 
-  if (tower) {
-    tower.addEventListener('input', () => {
-      state.fields.tower = tower.value.slice(0, 40);
+  if (house) {
+    house.addEventListener('input', () => {
+      state.fields.house = house.value.slice(0, 40);
+      persist();
+    });
+  }
+
+  if (otherCondo) {
+    otherCondo.addEventListener('input', () => {
+      state.fields.otherCondo = otherCondo.value.slice(0, 80);
       persist();
     });
   }
@@ -771,9 +846,11 @@ function bindEvents() {
    INICIALIZACIÓN
    ============================================================ */
 function restoreFieldValues() {
-  const tower = document.getElementById('tower');
+  const house = document.getElementById('house');
+  const otherCondo = document.getElementById('otherCondo');
   const notes = document.getElementById('notes');
-  if (tower) tower.value = state.fields.tower;
+  if (house) house.value = state.fields.house;
+  if (otherCondo) otherCondo.value = state.fields.otherCondo;
   if (notes) notes.value = state.fields.notes;
 }
 
