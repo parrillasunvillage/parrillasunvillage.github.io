@@ -1,0 +1,807 @@
+/* ============================================================
+   PARRILLA SUN VILLAGE · KIOSKO DE PEDIDOS
+   app.js
+   ------------------------------------------------------------
+   👉 PARA CAMBIAR PRECIOS, PRODUCTOS O DESCRIPCIONES:
+      edita únicamente el objeto CONFIG que está justo debajo.
+   ============================================================ */
+
+const CONFIG = {
+  brand: {
+    name: 'Parrilla Sun Village',
+    tagline: 'Sabor que se comparte'
+  },
+
+  whatsapp: {
+    number: '573161819316',      // número con indicativo, sin espacios ni +
+    display: '316 181 9316'      // como se muestra en pantalla
+  },
+
+  prepTime: {
+    min: 15,
+    max: 25,
+    note: 'según pedidos pendientes'
+  },
+
+  currency: 'COP',
+
+  // ---------- COMIDA (Paso 1) ----------
+  food: [
+    {
+      id: 'hamburguesas',
+      title: 'Hamburguesas',
+      emoji: '🍔',
+      items: [
+        {
+          id: 'h1',
+          name: 'Hamburguesa Artesanal',
+          desc: 'Carne premium, pan brioche sellado, cebolla caramelizada e ingredientes frescos.',
+          price: 18000,
+          emoji: '🍔',
+          tag: 'La clásica'
+        },
+        {
+          id: 'h2',
+          name: 'Hamburguesa con Tocineta',
+          desc: 'Carne premium, tocineta crujiente, cebolla caramelizada y pan brioche sellado.',
+          price: 20000,
+          emoji: '🍔',
+          tag: 'Más pedida'
+        },
+        {
+          id: 'h3',
+          name: 'Hamburguesa Doble Carne',
+          desc: 'Dos carnes premium, doble queso, tocineta, cebolla caramelizada, lechuga y tomate en pan brioche.',
+          price: 28000,
+          emoji: '🍔',
+          tag: 'Doble proteína'
+        },
+        {
+          id: 'h4',
+          name: 'Hamburguesa Americana',
+          desc: 'Pan brioche, carne, queso americano, tocineta crujiente, Doritos y papas a la francesa.',
+          price: 26000,
+          emoji: '🍔',
+          tag: 'Con Doritos'
+        }
+      ]
+    },
+    {
+      id: 'salchipapas',
+      title: 'Salchipapas',
+      emoji: '🍟',
+      items: [
+        {
+          id: 's1',
+          name: 'Salchipapa Personal',
+          desc: 'Salchicha americana, papas mixtas criollas y a la francesa, queso.',
+          price: 12000,
+          emoji: '🍟',
+          tag: 'Tu antojo',
+          // Interruptor de adicional dentro de la tarjeta
+          addon: {
+            id: 'bacon',
+            label: 'Adición de tocineta',
+            short: 'tocineta',
+            price: 3000
+          }
+        },
+        {
+          id: 's2',
+          name: 'Salchipapa Especial (Para 2)',
+          desc: 'Salchicha americana, papas mixtas criollas y a la francesa, queso y tocineta.',
+          price: 22000,
+          emoji: '🍟',
+          tag: 'Para compartir'
+        }
+      ]
+    }
+  ],
+
+  // ---------- BEBIDAS (Paso 2) ----------
+  drinkGroups: [
+    {
+      title: 'Bebidas premium',
+      price: 5000,
+      items: [
+        { id: 'd-coca', name: 'Coca-Cola', emoji: '🥤' },
+        { id: 'd-sprite', name: 'Sprite', emoji: '🍋' }
+      ]
+    },
+    {
+      title: 'Bebidas clásicas',
+      price: 4000,
+      items: [
+        { id: 'd-pepsi', name: 'Pepsi', emoji: '🥤' },
+        { id: 'd-colombiana', name: 'Colombiana', emoji: '🍹' },
+        { id: 'd-manzana', name: 'Manzana', emoji: '🍎' },
+        { id: 'd-uva', name: 'Uva', emoji: '🍇' }
+      ]
+    }
+  ],
+
+  // ---------- ADICIONALES (Paso 2) ----------
+  extras: {
+    title: 'Adicionales',
+    emoji: '🥣',
+    items: [
+      {
+        id: 'x-salsa',
+        name: 'Salsa de la casa',
+        desc: 'Nuestra receta secreta, perfecta para acompañar todo el combo.',
+        price: 2500,
+        emoji: '🥣'
+      }
+    ]
+  }
+};
+
+/* ============================================================
+   ÍNDICE DE PRODUCTOS (no editar)
+   ============================================================ */
+const PRODUCTS = new Map();
+
+CONFIG.food.forEach(section => {
+  section.items.forEach(product => PRODUCTS.set(product.id, product));
+});
+
+CONFIG.drinkGroups.forEach(group => {
+  group.items.forEach(product => {
+    PRODUCTS.set(product.id, { ...product, price: group.price, isDrink: true });
+  });
+});
+
+CONFIG.extras.items.forEach(product => PRODUCTS.set(product.id, product));
+
+/* ============================================================
+   ESTADO
+   ============================================================ */
+const STORAGE_KEY = 'sun-village-kiosk-v1';
+
+const state = {
+  step: 1,
+  cart: {},                               // { idProducto: { qty, bacon } }
+  options: { s1: false },                 // opciones elegidas antes de agregar
+  fields: { tower: '', notes: '' }
+};
+
+/* ============================================================
+   UTILIDADES
+   ============================================================ */
+const money = value => '$' + Math.round(Number(value) || 0).toLocaleString('es-CO');
+
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
+));
+
+function totalUnits() {
+  return Object.values(state.cart).reduce((sum, line) => sum + (line.qty || 0), 0);
+}
+
+function unitPrice(id) {
+  const product = PRODUCTS.get(id);
+  const line = state.cart[id];
+  if (!product) return 0;
+  const addonPrice = product.addon && line && line.bacon ? product.addon.price : 0;
+  return product.price + addonPrice;
+}
+
+function cartTotal() {
+  return Object.keys(state.cart).reduce((sum, id) => sum + unitPrice(id) * state.cart[id].qty, 0);
+}
+
+function cartEntries() {
+  return Object.keys(state.cart)
+    .map(id => {
+      const product = PRODUCTS.get(id);
+      const line = state.cart[id];
+      if (!product || !line || line.qty <= 0) return null;
+      const unit = unitPrice(id);
+      return { id, product, line, qty: line.qty, unit, subtotal: unit * line.qty };
+    })
+    .filter(Boolean);
+}
+
+function isAddonSelected(id) {
+  const line = state.cart[id];
+  if (line) return Boolean(line.bacon);
+  return Boolean(state.options[id]);
+}
+
+/* ---------- Persistencia en sessionStorage ---------- */
+function persist() {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      step: state.step,
+      cart: state.cart,
+      options: state.options,
+      fields: state.fields
+    }));
+  } catch (error) {
+    /* sessionStorage puede estar bloqueado (modo privado). La app sigue funcionando en memoria. */
+  }
+}
+
+function restoreState() {
+  let raw = null;
+
+  try {
+    raw = sessionStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    return;
+  }
+
+  if (!raw) return;
+
+  try {
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object') return;
+
+    if (saved.cart && typeof saved.cart === 'object') {
+      Object.keys(saved.cart).forEach(id => {
+        const item = saved.cart[id];
+        if (!PRODUCTS.has(id) || !item || !Number.isFinite(Number(item.qty))) return;
+        const qty = Math.max(1, Math.min(99, Math.floor(Number(item.qty))));
+        state.cart[id] = { qty, bacon: Boolean(item.bacon) };
+      });
+    }
+
+    if (saved.options && typeof saved.options === 'object') {
+      Object.keys(saved.options).forEach(id => {
+        if (PRODUCTS.has(id)) state.options[id] = Boolean(saved.options[id]);
+      });
+    }
+
+    if (saved.fields && typeof saved.fields === 'object') {
+      state.fields.tower = String(saved.fields.tower || '').slice(0, 40);
+      state.fields.notes = String(saved.fields.notes || '').slice(0, 240);
+    }
+
+    const savedStep = Number(saved.step);
+    if ([1, 2, 3].includes(savedStep)) state.step = savedStep;
+  } catch (error) {
+    /* Datos corruptos: empezamos de cero. */
+  }
+}
+
+/* ---------- Toast ---------- */
+let toastTimer = null;
+
+function showToast(message, duration = 2000) {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toast.classList.remove('is-visible');
+  }, duration);
+}
+
+function bumpTotal() {
+  const total = document.getElementById('barTotal');
+  if (!total) return;
+
+  total.classList.remove('is-bump');
+  void total.offsetWidth;
+  total.classList.add('is-bump');
+}
+
+/* ============================================================
+   RENDER DEL MENÚ
+   ============================================================ */
+function qtyHTML(id, variant = '') {
+  const product = PRODUCTS.get(id);
+  const qty = state.cart[id] ? state.cart[id].qty : 0;
+  const isMini = variant === 'mini';
+  const name = escapeHTML(product ? product.name : 'producto');
+
+  if (!qty) {
+    if (isMini) {
+      return `<button type="button" class="add-btn mini" data-add="${id}" aria-label="Agregar ${name}"><span aria-hidden="true">+</span></button>`;
+    }
+    return `<button type="button" class="add-btn" data-add="${id}" aria-label="Agregar ${name}"><span class="plus" aria-hidden="true">+</span><span>Agregar</span></button>`;
+  }
+
+  return `<div class="stepper${isMini ? ' mini' : ''}">
+    <button type="button" class="step-btn${isMini ? ' mini' : ''}" data-dec="${id}" aria-label="Quitar uno de ${name}">−</button>
+    <span class="step-qty${isMini ? ' mini' : ''}">${qty}</span>
+    <button type="button" class="step-btn${isMini ? ' mini' : ''}" data-inc="${id}" aria-label="Agregar uno de ${name}">+</button>
+  </div>`;
+}
+
+function dishCardHTML(product) {
+  return `<article class="dish-card" data-card="${product.id}">
+    <div class="dish-art">
+      ${product.tag ? `<span class="dish-tag">${escapeHTML(product.tag)}</span>` : ''}
+      <span class="dish-emoji" aria-hidden="true">${product.emoji || '🍽️'}</span>
+    </div>
+    <div class="dish-body">
+      <div class="dish-top">
+        <h3 class="dish-name">${escapeHTML(product.name)}</h3>
+        <span class="dish-price">${money(product.price)}</span>
+      </div>
+      <p class="dish-desc">${escapeHTML(product.desc)}</p>
+      ${product.addon ? `<label class="addon-toggle">
+        <input type="checkbox" data-addon="${product.id}">
+        <span class="toggle-track" aria-hidden="true"><span class="toggle-dot"></span></span>
+        <span class="addon-text">${escapeHTML(product.addon.label)} <b>+${money(product.addon.price)}</b></span>
+      </label>` : ''}
+      <div class="dish-foot">
+        <div class="qty-host" data-qty-host="${product.id}"></div>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderFoodSections() {
+  const root = document.getElementById('foodSections');
+  if (!root) return;
+
+  root.innerHTML = CONFIG.food.map(section => `
+    <section class="menu-section" aria-labelledby="menu-${section.id}">
+      <div class="menu-section-head">
+        <h2 class="menu-title" id="menu-${section.id}">
+          <span class="menu-emoji" aria-hidden="true">${section.emoji}</span>${escapeHTML(section.title)}
+        </h2>
+        <span class="menu-rule" aria-hidden="true"></span>
+        <span class="menu-count">${section.items.length} opciones</span>
+      </div>
+      <div class="card-grid">
+        ${section.items.map(dishCardHTML).join('')}
+      </div>
+    </section>
+  `).join('');
+}
+
+function renderDrinkGroups() {
+  const root = document.getElementById('drinkGroups');
+  if (!root) return;
+
+  root.innerHTML = CONFIG.drinkGroups.map(group => `
+    <section class="drink-group" aria-label="${escapeHTML(group.title)}">
+      <div class="drink-group-head">
+        <h3 class="drink-group-title">${escapeHTML(group.title)}</h3>
+        <span class="drink-price-pill">${money(group.price)} c/u</span>
+      </div>
+      <div class="drink-grid">
+        ${group.items.map(item => `
+          <article class="drink-card" data-card="${item.id}">
+            <span class="drink-icon" aria-hidden="true">${item.emoji || '🥤'}</span>
+            <div class="drink-meta">
+              <span class="drink-name">${escapeHTML(item.name)}</span>
+              <span class="drink-price">${money(group.price)}</span>
+            </div>
+            <div class="qty-host mini" data-qty-host="${item.id}"></div>
+          </article>
+        `).join('')}
+      </div>
+    </section>
+  `).join('');
+}
+
+function renderExtras() {
+  const root = document.getElementById('extrasSection');
+  if (!root) return;
+
+  root.innerHTML = `
+    <div class="menu-section-head">
+      <h3 class="menu-title">
+        <span class="menu-emoji" aria-hidden="true">${CONFIG.extras.emoji || '🥣'}</span>${escapeHTML(CONFIG.extras.title)}
+      </h3>
+      <span class="menu-rule" aria-hidden="true"></span>
+      <span class="menu-count">El toque de la casa</span>
+    </div>
+    <div class="extra-grid">
+      ${CONFIG.extras.items.map(item => `
+        <article class="extra-card" data-card="${item.id}">
+          <span class="extra-icon" aria-hidden="true">${item.emoji || '🥣'}</span>
+          <div class="extra-info">
+            <h4 class="extra-name">${escapeHTML(item.name)}</h4>
+            <p class="extra-desc">${escapeHTML(item.desc)}</p>
+          </div>
+          <span class="extra-price">+${money(item.price)}</span>
+          <div class="qty-host extra-qty" data-qty-host="${item.id}"></div>
+        </article>
+      `).join('')}
+    </div>
+  `;
+}
+
+function refreshCartUI() {
+  document.querySelectorAll('[data-qty-host]').forEach(host => {
+    const variant = host.classList.contains('mini') ? 'mini' : '';
+    host.innerHTML = qtyHTML(host.dataset.qtyHost, variant);
+  });
+
+  document.querySelectorAll('[data-addon]').forEach(input => {
+    input.checked = isAddonSelected(input.dataset.addon);
+  });
+
+  document.querySelectorAll('[data-card]').forEach(card => {
+    const line = state.cart[card.dataset.card];
+    card.classList.toggle('in-cart', Boolean(line && line.qty > 0));
+  });
+
+  updateBar();
+  persist();
+}
+
+/* ============================================================
+   RESUMEN / TICKET
+   ============================================================ */
+function renderSummary() {
+  const list = document.getElementById('summaryList');
+  const totalEl = document.getElementById('summaryTotal');
+  const dateEl = document.getElementById('summaryDate');
+  if (!list || !totalEl) return;
+
+  const entries = cartEntries();
+
+  if (dateEl) {
+    dateEl.textContent = new Date().toLocaleString('es-CO', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-ticket">
+      <span class="empty-emoji" aria-hidden="true">🍽️</span>
+      <p>Tu ticket está vacío.<br>Vuelve al menú y agrega algo delicioso.</p>
+      <button type="button" class="btn btn-ghost" data-goto="1">Ver el menú</button>
+    </div>`;
+    totalEl.textContent = money(0);
+    return;
+  }
+
+  list.innerHTML = entries.map(entry => {
+    const { id, product, line, qty, unit } = entry;
+    const addonTag = product.addon && line.bacon
+      ? `<span class="ticket-addon">+ ${escapeHTML(product.addon.short)}</span>`
+      : '';
+
+    return `<div class="ticket-line">
+      <div class="ticket-line-main">
+        <p class="ticket-name">${escapeHTML(product.name)}${addonTag}</p>
+        <span class="ticket-unit">${money(unit)} c/u</span>
+      </div>
+      <div class="ticket-controls">
+        <button type="button" data-dec="${id}" aria-label="Quitar uno de ${escapeHTML(product.name)}">−</button>
+        <span>${qty}</span>
+        <button type="button" data-inc="${id}" aria-label="Agregar uno de ${escapeHTML(product.name)}">+</button>
+      </div>
+      <span class="ticket-amount">${money(entry.subtotal)}</span>
+    </div>`;
+  }).join('');
+
+  totalEl.textContent = money(cartTotal());
+}
+
+/* ============================================================
+   BARRA INFERIOR Y NAVEGACIÓN
+   ============================================================ */
+const WHATSAPP_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 18.15h-.01c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.23 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.11-.22-.17-.47-.29z"/></svg>`;
+
+function updateBar() {
+  const totalEl = document.getElementById('barTotal');
+  const countEl = document.getElementById('barCount');
+  const cta = document.getElementById('barCta');
+  const secondary = document.getElementById('barSecondary');
+  if (!totalEl || !cta || !secondary) return;
+
+  const units = totalUnits();
+  totalEl.textContent = money(cartTotal());
+  if (countEl) {
+    countEl.textContent = units === 0
+      ? 'Sin productos'
+      : `${units} ${units === 1 ? 'producto' : 'productos'}`;
+  }
+
+  if (state.step === 1) {
+    cta.innerHTML = 'Continuar a bebidas <span class="cta-arrow" aria-hidden="true">→</span>';
+    cta.classList.remove('is-whatsapp');
+    secondary.hidden = true;
+    return;
+  }
+
+  if (state.step === 2) {
+    cta.innerHTML = 'Ir al resumen <span aria-hidden="true">→</span>';
+    cta.classList.remove('is-whatsapp');
+    secondary.hidden = false;
+    secondary.setAttribute('aria-label', 'Volver al paso anterior');
+    secondary.innerHTML = '<span aria-hidden="true">←</span><span class="bar-secondary-label">Volver</span>';
+    return;
+  }
+
+  cta.innerHTML = `${WHATSAPP_ICON}<span>Enviar por WhatsApp</span>`;
+  cta.classList.add('is-whatsapp');
+  secondary.hidden = false;
+  secondary.setAttribute('aria-label', 'Editar pedido');
+  secondary.innerHTML = '<span aria-hidden="true">←</span><span class="bar-secondary-label">Editar pedido</span>';
+}
+
+function goToStep(step, options = {}) {
+  const target = Number(step);
+  if (![1, 2, 3].includes(target)) return;
+
+  if (target > 1 && totalUnits() === 0) {
+    showToast('Agrega al menos un producto para continuar.', 2200);
+    return;
+  }
+
+  state.step = target;
+
+  document.querySelectorAll('[data-step-panel]').forEach(panel => {
+    const active = Number(panel.dataset.stepPanel) === target;
+    panel.classList.toggle('is-active', active);
+    panel.setAttribute('aria-hidden', String(!active));
+  });
+
+  document.querySelectorAll('.step-chip').forEach(chip => {
+    const chipStep = Number(chip.dataset.goto);
+    chip.classList.toggle('is-active', chipStep === target);
+    chip.classList.toggle('is-done', chipStep < target);
+    if (chipStep === target) chip.setAttribute('aria-current', 'step');
+    else chip.removeAttribute('aria-current');
+  });
+
+  if (target === 3) renderSummary();
+
+  updateBar();
+  persist();
+
+  if (!options.silent) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+/* ============================================================
+   CARRITO
+   ============================================================ */
+function addProduct(id) {
+  const product = PRODUCTS.get(id);
+  if (!product) return;
+
+  const existing = state.cart[id];
+  if (existing) {
+    existing.qty = Math.min(99, existing.qty + 1);
+  } else {
+    state.cart[id] = {
+      qty: 1,
+      bacon: product.addon ? Boolean(state.options[id]) : false
+    };
+  }
+
+  if (product.addon) state.options[id] = Boolean(state.cart[id].bacon);
+
+  refreshCartUI();
+  if (state.step === 3) renderSummary();
+  bumpTotal();
+  showToast(`${product.name} agregado`, 1500);
+}
+
+function changeQty(id, delta) {
+  const line = state.cart[id];
+  if (!line) {
+    if (delta > 0) addProduct(id);
+    return;
+  }
+
+  line.qty = Math.max(0, Math.min(99, line.qty + delta));
+
+  if (line.qty === 0) {
+    state.options[id] = Boolean(line.bacon);
+    delete state.cart[id];
+  }
+
+  refreshCartUI();
+  if (state.step === 3) renderSummary();
+  bumpTotal();
+}
+
+function handleAddonChange(input) {
+  const id = input.dataset.addon;
+  const product = PRODUCTS.get(id);
+  if (!product || !product.addon) return;
+
+  const checked = input.checked;
+  state.options[id] = checked;
+
+  if (state.cart[id]) state.cart[id].bacon = checked;
+
+  refreshCartUI();
+  if (state.step === 3) renderSummary();
+  bumpTotal();
+
+  showToast(
+    checked
+      ? `Tocineta agregada (+${money(product.addon.price)})`
+      : 'Tocineta retirada del pedido.',
+    1700
+  );
+}
+
+/* ============================================================
+   WHATSAPP
+   ============================================================ */
+function buildOrderMessage(entries) {
+  const lines = [];
+  const units = entries.reduce((sum, entry) => sum + entry.qty, 0);
+
+  lines.push(`*${CONFIG.brand.name.toUpperCase()}*`);
+  lines.push(`_${CONFIG.brand.tagline}_`);
+  lines.push('');
+  lines.push('*NUEVO PEDIDO*');
+  lines.push('------------------------------');
+
+  entries.forEach(entry => {
+    const extra = entry.product.addon && entry.line.bacon
+      ? ` + ${entry.product.addon.short}`
+      : '';
+    lines.push(`• ${entry.qty} x ${entry.product.name}${extra}`);
+    lines.push(`   ${money(entry.unit)} c/u  =  ${money(entry.subtotal)}`);
+  });
+
+  lines.push('------------------------------');
+  lines.push(`*TOTAL: ${money(cartTotal())} ${CONFIG.currency}*`);
+  lines.push(`Unidades: ${units}`);
+
+  if (state.fields.tower) {
+    lines.push(`*Torre / Apartamento:* ${state.fields.tower}`);
+  }
+  if (state.fields.notes) {
+    lines.push(`*Notas:* ${state.fields.notes}`);
+  }
+
+  lines.push('');
+  lines.push(`Tiempo aprox. de preparación: ${CONFIG.prepTime.min} a ${CONFIG.prepTime.max} minutos.`);
+  lines.push('¡Gracias por tu pedido! 🔥🍔');
+
+  return lines.join('\n');
+}
+
+function sendWhatsApp() {
+  const towerEl = document.getElementById('tower');
+  const notesEl = document.getElementById('notes');
+
+  state.fields.tower = towerEl ? towerEl.value.trim().slice(0, 40) : state.fields.tower;
+  state.fields.notes = notesEl ? notesEl.value.trim().slice(0, 240) : state.fields.notes;
+  persist();
+
+  const entries = cartEntries();
+
+  if (!entries.length) {
+    showToast('Tu pedido está vacío. Elige algo delicioso primero.', 2400);
+    goToStep(1);
+    return;
+  }
+
+  const url = `https://wa.me/${CONFIG.whatsapp.number}?text=${encodeURIComponent(buildOrderMessage(entries))}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+  showToast('Abriendo WhatsApp con tu pedido…', 2200);
+}
+
+/* ============================================================
+   EVENTOS
+   ============================================================ */
+function handleDocumentClick(event) {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+
+  const jump = target.closest('[data-goto]');
+  if (jump) {
+    goToStep(jump.dataset.goto);
+    return;
+  }
+
+  const add = target.closest('[data-add]');
+  if (add) {
+    addProduct(add.dataset.add);
+    return;
+  }
+
+  const inc = target.closest('[data-inc]');
+  if (inc) {
+    changeQty(inc.dataset.inc, 1);
+    return;
+  }
+
+  const dec = target.closest('[data-dec]');
+  if (dec) {
+    changeQty(dec.dataset.dec, -1);
+  }
+}
+
+function handleDocumentChange(event) {
+  const input = event.target instanceof Element
+    ? event.target.closest('[data-addon]')
+    : null;
+
+  if (input) handleAddonChange(input);
+}
+
+function bindEvents() {
+  document.addEventListener('click', handleDocumentClick);
+  document.addEventListener('change', handleDocumentChange);
+
+  const barCta = document.getElementById('barCta');
+  const barSecondary = document.getElementById('barSecondary');
+  const sendBtn = document.getElementById('sendWhatsapp');
+  const tower = document.getElementById('tower');
+  const notes = document.getElementById('notes');
+
+  if (barCta) {
+    barCta.addEventListener('click', () => {
+      if (state.step === 1) goToStep(2);
+      else if (state.step === 2) goToStep(3);
+      else sendWhatsApp();
+    });
+  }
+
+  if (barSecondary) {
+    barSecondary.addEventListener('click', () => {
+      if (state.step === 2) goToStep(1);
+      else if (state.step === 3) goToStep(2);
+    });
+  }
+
+  if (sendBtn) sendBtn.addEventListener('click', sendWhatsApp);
+
+  if (tower) {
+    tower.addEventListener('input', () => {
+      state.fields.tower = tower.value.slice(0, 40);
+      persist();
+    });
+  }
+
+  if (notes) {
+    notes.addEventListener('input', () => {
+      state.fields.notes = notes.value.slice(0, 240);
+      persist();
+    });
+  }
+}
+
+/* ============================================================
+   INICIALIZACIÓN
+   ============================================================ */
+function restoreFieldValues() {
+  const tower = document.getElementById('tower');
+  const notes = document.getElementById('notes');
+  if (tower) tower.value = state.fields.tower;
+  if (notes) notes.value = state.fields.notes;
+}
+
+function updateContactLinks() {
+  document.querySelectorAll('[data-wa-link]').forEach(link => {
+    link.href = `https://wa.me/${CONFIG.whatsapp.number}?text=${encodeURIComponent('¡Hola Parrilla Sun Village! Quiero hacer un pedido 🍔🔥')}`;
+  });
+
+  document.querySelectorAll('[data-wa-number]').forEach(el => {
+    el.textContent = CONFIG.whatsapp.display;
+  });
+}
+
+function init() {
+  restoreState();
+
+  if (state.step > 1 && totalUnits() === 0) {
+    state.step = 1;
+  }
+
+  renderFoodSections();
+  renderDrinkGroups();
+  renderExtras();
+  restoreFieldValues();
+  updateContactLinks();
+  bindEvents();
+  refreshCartUI();
+  goToStep(state.step, { silent: true });
+}
+
+init();
