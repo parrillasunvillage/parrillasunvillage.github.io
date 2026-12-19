@@ -8,6 +8,8 @@
 *::before,
 *::after { box-sizing: border-box; }
 
+img { max-width: 100%; height: auto; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -133,36 +135,37 @@ svg { display: block; }
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
 .brand-mark {
   position: relative;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  background: #1c120a;
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 8px 24px -8px rgba(232, 185, 104, .55);
+  border-radius: 12px;
 }
 
-.brand-mark img {
+.brand-logo {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 13px;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  object-fit: contain;
+  background-color: #2b1a12;
+  padding: 2px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
 }
 
 .brand-mark::after {
   content: "";
   position: absolute;
   inset: -4px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid rgba(232, 185, 104, .24);
   pointer-events: none;
 }
@@ -1130,12 +1133,14 @@ h2 {
 
 .ticket-img {
   display: block;
-  width: 84px;
+  max-width: 80px;
+  max-height: 80px;
+  width: auto;
   height: auto;
-  margin: 0 auto 12px;
+  margin: 0 auto 8px;
+  object-fit: contain;
   border: 1px solid var(--line-strong);
   border-radius: 16px;
-  object-fit: cover;
   box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .85);
 }
 
@@ -1867,6 +1872,13 @@ h2 {
 /* ============================================================
    RESPONSIVE
    ============================================================ */
+@media (max-width: 768px) {
+  .brand-mark { width: 40px; height: 40px; }
+  .brand-logo { width: 40px; height: 40px; }
+  .brand-text strong { font-size: .98rem; }
+  .brand-text small { font-size: .5rem; letter-spacing: .14em; }
+}
+
 @media (max-width: 1300px) {
   .schedule-long { display: none; }
   .schedule-short { display: inline; }
@@ -1935,9 +1947,10 @@ h2 {
 }
 
 @media (max-width: 480px) {
-  .brand-mark { width: 48px; height: 48px; }
-  .brand-text strong { font-size: 1.02rem; }
-  .brand-text small { font-size: .54rem; }
+  .brand-mark { width: 40px; height: 40px; }
+  .brand-logo { width: 40px; height: 40px; }
+  .brand-text strong { font-size: .94rem; }
+  .brand-text small { font-size: .48rem; letter-spacing: .12em; }
   .topbar-inner { gap: 8px; }
   .step-label { font-size: .72rem; }
   .step-num { width: 23px; height: 23px; font-size: .7rem; }
