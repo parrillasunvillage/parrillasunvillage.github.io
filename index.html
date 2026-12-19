@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 
@@ -142,7 +142,17 @@
               <span class="sauces-track" aria-hidden="true"><span class="sauces-dot"></span></span>
               <span class="sauces-text">¿Con todas las salsas?</span>
             </label>
-            <p class="sauces-help" id="allSaucesHelp">Si no las quieres todas, especifícalo en las notas de la cocina.</p>
+            <p class="sauces-help" id="allSaucesHelp">Elige tus salsas favoritas o activa 'Todas'.</p>
+
+            <div class="sauces-custom">
+              <button type="button" class="sauces-accordion" id="saucesAccordion" aria-expanded="false" aria-controls="saucesPanel">
+                <span class="sauces-accordion-label" id="saucesAccordionLabel">Personalizar salsas</span>
+                <span class="sauces-accordion-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div class="sauces-panel" id="saucesPanel" hidden>
+                <div class="sauces-grid" id="saucesGrid" role="group" aria-label="Elige tus salsas"></div>
+              </div>
+            </div>
           </div>
 
           <div class="field">
@@ -223,6 +233,6 @@
     <p style="padding:24px;text-align:center;color:#f4ecdf">Activa JavaScript para usar el kiosko de pedidos de Parrilla Sun Village.</p>
   </noscript>
 
-  <script src="app.js?v=3" defer></script>
+  <script src="app.js?v=4" defer></script>
 </body>
 </html>

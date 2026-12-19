@@ -1543,6 +1543,126 @@ h2 {
   color: var(--muted-2);
 }
 
+/* Selector desplegable de salsas */
+.sauces-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sauces-accordion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  font-size: .82rem;
+  font-weight: 500;
+  text-align: left;
+  color: var(--gold-strong);
+  transition: border-color .25s, background .25s;
+}
+
+.sauces-accordion:hover {
+  border-color: var(--line-strong);
+  background: rgba(232, 185, 104, .07);
+}
+
+.sauces-accordion-arrow {
+  flex-shrink: 0;
+  font-size: .9rem;
+  line-height: 1;
+  transition: transform .25s;
+}
+
+.sauces-accordion[aria-expanded="true"] .sauces-accordion-arrow {
+  transform: rotate(180deg);
+}
+
+.sauces-panel {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, .18);
+}
+
+.sauces-panel[hidden] { display: none; }
+
+.sauces-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.sauce-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .03);
+  font-size: .8rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--muted);
+  transition: color .25s, border-color .25s, background .25s, box-shadow .25s;
+}
+
+.sauce-chip:hover:not(:disabled) {
+  color: var(--cream);
+  border-color: var(--line-strong);
+  background: rgba(232, 185, 104, .07);
+}
+
+.sauce-chip-check {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 50%;
+  font-size: .62rem;
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+  transition: color .25s, background .25s, border-color .25s;
+}
+
+.sauce-chip.is-active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f6d69b, #e8b968);
+  font-weight: 600;
+  color: #2a1606;
+  box-shadow: 0 6px 18px -8px rgba(232, 185, 104, .6);
+}
+
+.sauce-chip.is-active .sauce-chip-check {
+  border-color: rgba(42, 22, 6, .35);
+  background: rgba(255, 255, 255, .3);
+  color: #2a1606;
+}
+
+.sauce-chip:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.sauce-chip:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 /* Aviso de tiempo */
 .prep-notice {
   display: flex;
