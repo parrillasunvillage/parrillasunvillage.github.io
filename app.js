@@ -170,8 +170,8 @@ const state = {
   cart: {},                               // { idProducto: { qty, bacon } } · bacon = nº de adiciones (0 a máx.)
   options: { s1: 0 },                     // adiciones elegidas antes de agregar el producto
   fields: { house: '', otherCondo: '', notes: '' },
-  allSauces: false,
-  selectedSauces: []
+  allSauces: true,
+  selectedSauces: [...SAUCES]
 };
 
 function sauceSummaryText() {
@@ -519,6 +519,14 @@ function refreshCartUI() {
 /* ============================================================
    SELECTOR DE SALSAS (PASO 3)
    ============================================================ */
+function syncSaucesToggle() {
+  const checkbox = document.getElementById('allSauces');
+  if (!checkbox) return;
+  checkbox.checked = Boolean(state.allSauces);
+  const toggle = checkbox.closest('.sauces-toggle');
+  if (toggle) toggle.classList.toggle('is-active', checkbox.checked);
+}
+
 function renderSauces() {
   const grid = document.getElementById('saucesGrid');
   if (!grid) return;
@@ -535,7 +543,7 @@ function renderSauces() {
     const active = state.allSauces || state.selectedSauces.includes(chip.dataset.sauce);
     chip.classList.toggle('is-active', active);
     chip.setAttribute('aria-pressed', String(active));
-    chip.disabled = state.allSauces;
+    chip.disabled = false;
   });
 
   const label = document.getElementById('saucesAccordionLabel');
@@ -885,7 +893,6 @@ function bindEvents() {
   const otherCondo = document.getElementById('otherCondo');
   const notes = document.getElementById('notes');
   const sauces = document.getElementById('allSauces');
-  const saucesToggle = sauces ? sauces.closest('.sauces-toggle') : null;
 
   if (barCta) {
     barCta.addEventListener('click', () => {
@@ -929,7 +936,7 @@ function bindEvents() {
     sauces.addEventListener('change', () => {
       state.allSauces = sauces.checked;
       if (state.allSauces) state.selectedSauces = [...SAUCES];
-      if (saucesToggle) saucesToggle.classList.toggle('is-active', state.allSauces);
+      syncSaucesToggle();
       renderSauces();
       persist();
       if (state.step === 3) renderSummary();
@@ -950,16 +957,24 @@ function bindEvents() {
   if (saucesGrid) {
     saucesGrid.addEventListener('click', event => {
       const chip = event.target instanceof Element ? event.target.closest('.sauce-chip') : null;
-      if (!chip || state.allSauces) return;
+      if (!chip) return;
       const name = chip.dataset.sauce;
       if (!SAUCES.includes(name)) return;
 
-      if (state.selectedSauces.includes(name)) {
-        state.selectedSauces = state.selectedSauces.filter(sauce => sauce !== name);
+      let next;
+      if (state.allSauces) {
+        // Al tocar un chip estando en "Todas", se pasa a selección personalizada quitando ese chip.
+        next = SAUCES.filter(sauce => sauce !== name);
+      } else if (state.selectedSauces.includes(name)) {
+        next = state.selectedSauces.filter(sauce => sauce !== name);
       } else {
-        state.selectedSauces = SAUCES.filter(sauce => sauce === name || state.selectedSauces.includes(sauce));
+        next = SAUCES.filter(sauce => sauce === name || state.selectedSauces.includes(sauce));
       }
 
+      state.allSauces = next.length === SAUCES.length;
+      state.selectedSauces = next;
+
+      syncSaucesToggle();
       renderSauces();
       persist();
       if (state.step === 3) renderSummary();
@@ -978,11 +993,7 @@ function restoreFieldValues() {
   if (house) house.value = state.fields.house;
   if (otherCondo) otherCondo.value = state.fields.otherCondo;
   if (notes) notes.value = state.fields.notes;
-  if (sauces) {
-    sauces.checked = Boolean(state.allSauces);
-    const toggle = sauces.closest('.sauces-toggle');
-    if (toggle) toggle.classList.toggle('is-active', state.allSauces);
-  }
+  syncSaucesToggle();
   renderSauces();
 }
 
