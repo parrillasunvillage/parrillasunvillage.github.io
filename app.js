@@ -59,12 +59,16 @@ const CONFIG = {
         {
           id: 'h4',
           name: 'Hamburguesa Americana',
-          desc: 'Carne jugosa en pan brioche, queso americano, tocineta crujiente, Doritos y papas a la francesa.',
+          desc: 'Carne jugosa en pan brioche, queso americano, tocineta crujiente y Doritos.',
           price: 26000,
           emoji: '🍔',
           tag: 'Con Doritos'
         }
-      ]
+      ],
+      note: {
+        emoji: '🍟',
+        text: 'Todas las hamburguesas incluyen su porción de papas a la francesa.'
+      }
     },
     {
       id: 'salchipapas',
@@ -389,6 +393,11 @@ function renderFoodSections() {
       <div class="card-grid">
         ${section.items.map(dishCardHTML).join('')}
       </div>
+      ${section.note ? `
+      <p class="menu-note">
+        <span class="menu-note-icon" aria-hidden="true">${section.note.emoji}</span>
+        <span>${escapeHTML(section.note.text)}</span>
+      </p>` : ''}
     </section>
   `).join('');
 }
