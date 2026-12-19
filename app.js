@@ -125,19 +125,11 @@ const CONFIG = {
     }
   ],
 
-  // ---------- ADICIONALES (Paso 2) ----------
-  extras: {
-    title: 'Adicionales',
-    emoji: '🥣',
-    items: [
-      {
-        id: 'x-salsa',
-        name: 'Salsa de la casa',
-        desc: 'Nuestra receta secreta, perfecta para acompañar todo el combo.',
-        price: 2500,
-        emoji: '🥣'
-      }
-    ]
+  // ---------- SALSA DE LA CASA ADICIONAL (Paso 3) ----------
+  houseSauce: {
+    name: 'Salsa de la casa',
+    price: 2500,
+    max: 99
   }
 };
 
@@ -156,8 +148,6 @@ CONFIG.drinkGroups.forEach(group => {
   });
 });
 
-CONFIG.extras.items.forEach(product => PRODUCTS.set(product.id, product));
-
 /* ============================================================
    ESTADO
    ============================================================ */
@@ -171,8 +161,13 @@ const state = {
   options: { s1: 0 },                     // adiciones elegidas antes de agregar el producto
   fields: { house: '', otherCondo: '', notes: '' },
   allSauces: true,
-  selectedSauces: [...SAUCES]
+  selectedSauces: [...SAUCES],
+  houseSauceQty: 0
 };
+
+function houseSauceSubtotal() {
+  return Math.max(0, Number(state.houseSauceQty) || 0) * CONFIG.houseSauce.price;
+}
 
 function sauceSummaryText() {
   if (state.allSauces) return `Todas (${SAUCES.join(', ')})`;
@@ -220,7 +215,8 @@ function unitPrice(id) {
 }
 
 function cartTotal() {
-  return Object.keys(state.cart).reduce((sum, id) => sum + unitPrice(id) * state.cart[id].qty, 0);
+  const itemsTotal = Object.keys(state.cart).reduce((sum, id) => sum + unitPrice(id) * state.cart[id].qty, 0);
+  return itemsTotal + houseSauceSubtotal();
 }
 
 function cartEntries() {
@@ -244,7 +240,8 @@ function persist() {
       options: state.options,
       fields: state.fields,
       allSauces: state.allSauces,
-      selectedSauces: state.selectedSauces
+      selectedSauces: state.selectedSauces,
+      houseSauceQty: state.houseSauceQty
     }));
   } catch (error) {
     /* sessionStorage puede estar bloqueado (modo privado). La app sigue funcionando en memoria. */
@@ -315,8 +312,16 @@ function restoreState() {
       state.selectedSauces = [...SAUCES];
     }
 
+    const savedHouseSauceQty = Math.floor(Number(saved.houseSauceQty));
+    if (Number.isFinite(savedHouseSauceQty) && savedHouseSauceQty > 0) {
+      state.houseSauceQty = Math.min(CONFIG.houseSauce.max, savedHouseSauceQty);
+    }
+
     const savedStep = Number(saved.step);
     if ([1, 2, 3].includes(savedStep)) state.step = savedStep;
+
+    // Si no quedan productos en el carrito, la salsa adicional vuelve a 0.
+    if (totalUnits() === 0) state.houseSauceQty = 0;
   } catch (error) {
     /* Datos corruptos: empezamos de cero. */
   }
@@ -456,34 +461,6 @@ function renderDrinkGroups() {
   `).join('');
 }
 
-function renderExtras() {
-  const root = document.getElementById('extrasSection');
-  if (!root) return;
-
-  root.innerHTML = `
-    <div class="menu-section-head">
-      <h3 class="menu-title">
-        <span class="menu-emoji" aria-hidden="true">${CONFIG.extras.emoji || '🥣'}</span>${escapeHTML(CONFIG.extras.title)}
-      </h3>
-      <span class="menu-rule" aria-hidden="true"></span>
-      <span class="menu-count">El toque de la casa</span>
-    </div>
-    <div class="extra-grid">
-      ${CONFIG.extras.items.map(item => `
-        <article class="extra-card" data-card="${item.id}">
-          <span class="extra-icon" aria-hidden="true">${item.emoji || '🥣'}</span>
-          <div class="extra-info">
-            <h4 class="extra-name">${escapeHTML(item.name)}</h4>
-            <p class="extra-desc">${escapeHTML(item.desc)}</p>
-          </div>
-          <span class="extra-price">+${money(item.price)}</span>
-          <div class="qty-host extra-qty" data-qty-host="${item.id}"></div>
-        </article>
-      `).join('')}
-    </div>
-  `;
-}
-
 function refreshCartUI() {
   document.querySelectorAll('[data-qty-host]').forEach(host => {
     const variant = host.classList.contains('mini') ? 'mini' : '';
@@ -512,8 +489,53 @@ function refreshCartUI() {
     card.classList.toggle('in-cart', Boolean(line && line.qty > 0));
   });
 
+  renderHouseSauce();
   updateBar();
   persist();
+}
+
+/* ============================================================
+   SALSA DE LA CASA ADICIONAL (PASO 3)
+   ============================================================ */
+function renderHouseSauce() {
+  const qty = Math.max(0, Number(state.houseSauceQty) || 0);
+  const subtotal = houseSauceSubtotal();
+
+  const qtyEl = document.getElementById('houseSauceQty');
+  const subtotalEl = document.getElementById('houseSauceSubtotal');
+  const field = document.getElementById('houseSauceField');
+  if (qtyEl) qtyEl.textContent = String(qty);
+  if (subtotalEl) subtotalEl.textContent = money(subtotal);
+  if (field) field.classList.toggle('is-active', qty > 0);
+
+  document.querySelectorAll('[data-house-sauce-dec]').forEach(btn => {
+    btn.disabled = qty <= 0;
+  });
+  document.querySelectorAll('[data-house-sauce-inc]').forEach(btn => {
+    btn.disabled = qty >= CONFIG.houseSauce.max;
+  });
+
+  const ticketLine = document.getElementById('ticketHouseSauce');
+  if (ticketLine) {
+    ticketLine.hidden = qty <= 0;
+    const label = document.getElementById('ticketHouseSauceLabel');
+    const amount = document.getElementById('ticketHouseSauceAmount');
+    if (label) label.textContent = `${CONFIG.houseSauce.name} adicional (x${qty}) —`;
+    if (amount) amount.textContent = money(subtotal);
+  }
+}
+
+function changeHouseSauce(delta) {
+  const current = Math.max(0, Number(state.houseSauceQty) || 0);
+  const next = Math.max(0, Math.min(CONFIG.houseSauce.max, current + delta));
+  if (next === current) return;
+
+  state.houseSauceQty = next;
+  renderHouseSauce();
+  updateBar();
+  if (state.step === 3) renderSummary();
+  persist();
+  bumpTotal();
 }
 
 /* ============================================================
@@ -565,6 +587,7 @@ function renderSummary() {
   if (!list || !totalEl) return;
 
   const entries = cartEntries();
+  renderHouseSauce();
 
   if (saucesEl) {
     saucesEl.hidden = !entries.length;
@@ -734,6 +757,9 @@ function changeQty(id, delta) {
     delete state.cart[id];
   }
 
+  // Si el carrito queda vacío, la salsa adicional se reinicia a 0.
+  if (totalUnits() === 0) state.houseSauceQty = 0;
+
   refreshCartUI();
   if (state.step === 3) renderSummary();
   bumpTotal();
@@ -801,6 +827,10 @@ function buildOrderMessage(entries) {
 
   lines.push(`*Salsas:* ${sauceSummaryText()}`);
 
+  if (state.houseSauceQty > 0) {
+    lines.push(`*Adicional:* ${CONFIG.houseSauce.name} x${state.houseSauceQty} — ${money(houseSauceSubtotal())}`);
+  }
+
   if (state.fields.notes) {
     lines.push(`*Notas:* ${state.fields.notes}`);
   }
@@ -850,6 +880,18 @@ function handleDocumentClick(event) {
   const jump = target.closest('[data-goto]');
   if (jump) {
     goToStep(jump.dataset.goto);
+    return;
+  }
+
+  const houseSauceInc = target.closest('[data-house-sauce-inc]');
+  if (houseSauceInc) {
+    changeHouseSauce(1);
+    return;
+  }
+
+  const houseSauceDec = target.closest('[data-house-sauce-dec]');
+  if (houseSauceDec) {
+    changeHouseSauce(-1);
     return;
   }
 
@@ -995,6 +1037,7 @@ function restoreFieldValues() {
   if (notes) notes.value = state.fields.notes;
   syncSaucesToggle();
   renderSauces();
+  renderHouseSauce();
 }
 
 function updateContactLinks() {
@@ -1016,7 +1059,6 @@ function init() {
 
   renderFoodSections();
   renderDrinkGroups();
-  renderExtras();
   restoreFieldValues();
   updateContactLinks();
   bindEvents();

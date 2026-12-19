@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
@@ -75,16 +75,15 @@
       <div id="foodSections" class="food-sections"></div>
     </section>
 
-    <!-- ========== PASO 2: BEBIDAS Y ADICIONAL ========== -->
+    <!-- ========== PASO 2: BEBIDAS ========== -->
     <section class="step-panel" data-step-panel="2" id="step-2" aria-labelledby="step2Title" aria-hidden="true">
       <div class="hero compact">
-        <p class="eyebrow">Paso 2 de 3 · Bebidas y adicionales</p>
-        <h2 id="step2Title">¿Deseas agregar bebidas o adicionales?</h2>
-        <p class="lede">Completa tu pedido con algo bien frío o el toque extra de la casa. Puedes agregar varias unidades de cada opción.</p>
+        <p class="eyebrow">Paso 2 de 3 · Bebidas</p>
+        <h2 id="step2Title">¿Deseas agregar bebidas?</h2>
+        <p class="lede">Completa tu pedido con algo bien frío. Puedes agregar varias unidades de cada opción.</p>
       </div>
 
       <div id="drinkGroups" class="drink-groups"></div>
-      <div id="extrasSection" class="extras-section"></div>
 
       <div class="step2-actions">
         <button type="button" class="btn btn-gold" data-goto="3">Ir al resumen <span aria-hidden="true">→</span></button>
@@ -111,6 +110,11 @@
           </div>
 
           <div id="summaryList" class="ticket-list" aria-live="polite"></div>
+
+          <div class="ticket-extra" id="ticketHouseSauce" hidden>
+            <span class="ticket-extra-label" id="ticketHouseSauceLabel"></span>
+            <strong class="ticket-extra-amount" id="ticketHouseSauceAmount"></strong>
+          </div>
 
           <div class="ticket-sauces" id="summarySauces" hidden>
             <span class="ticket-sauces-label">Salsas:</span>
@@ -152,6 +156,17 @@
               <div class="sauces-panel" id="saucesPanel" hidden>
                 <div class="sauces-grid" id="saucesGrid" role="group" aria-label="Elige tus salsas"></div>
               </div>
+            </div>
+          </div>
+
+          <div class="field house-sauce-field" id="houseSauceField">
+            <p class="house-sauce-title">¿Quieres agregar salsa de la casa aparte?</p>
+            <p class="house-sauce-sub">Adicional +$2.500 COP c/u</p>
+            <div class="house-sauce-control">
+              <button type="button" class="house-sauce-btn" data-house-sauce-dec aria-label="Quitar una salsa de la casa">−</button>
+              <span class="house-sauce-qty" id="houseSauceQty" aria-live="polite">0</span>
+              <button type="button" class="house-sauce-btn" data-house-sauce-inc aria-label="Agregar una salsa de la casa">+</button>
+              <span class="house-sauce-subtotal" id="houseSauceSubtotal" aria-live="polite">$0</span>
             </div>
           </div>
 
@@ -233,6 +248,6 @@
     <p style="padding:24px;text-align:center;color:#f4ecdf">Activa JavaScript para usar el kiosko de pedidos de Parrilla Sun Village.</p>
   </noscript>
 
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>
