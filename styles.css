@@ -264,6 +264,13 @@ svg { display: block; }
   background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
 }
 
+/* Número de WhatsApp: siempre en una sola línea */
+.phone-number {
+  white-space: nowrap;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
 /* Contacto superior */
 .top-contact {
   display: flex;
@@ -1645,6 +1652,11 @@ h2 {
   line-height: 1.2;
 }
 
+.footer-wa span.phone-number {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
 .footer-wa small {
   font-size: .56rem;
   text-transform: uppercase;
@@ -1656,6 +1668,7 @@ h2 {
   font-size: .8rem;
   font-weight: 500;
   color: var(--cream);
+  white-space: nowrap;
 }
 
 .footer-schedule {
@@ -1961,9 +1974,15 @@ h2 {
     max-width: 38px !important;
     max-height: 38px !important;
   }
-  .brand-text strong { font-size: .94rem; }
-  .brand-text small { font-size: .48rem; letter-spacing: .12em; }
+  .brand-text strong { font-size: .9rem; }
+  .brand-text small { font-size: .46rem; letter-spacing: .1em; }
   .topbar-inner { gap: 8px; }
+
+  .top-contact { padding: 7px; gap: 6px; }
+  .top-contact-text { display: flex; }
+  .top-contact svg { width: 18px; height: 18px; }
+  .top-contact-text small { font-size: .46rem; letter-spacing: .06em; }
+  .top-contact-text strong { font-size: .74rem; }
   .step-label { font-size: .72rem; }
   .step-num { width: 23px; height: 23px; font-size: .7rem; }
   .step-chip { padding: 6px 8px 6px 6px; gap: 6px; }

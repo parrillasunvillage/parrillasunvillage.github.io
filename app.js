@@ -14,7 +14,7 @@ const CONFIG = {
 
   whatsapp: {
     number: '573161819316',      // número con indicativo, sin espacios ni +
-    display: '316 181 9316'      // como se muestra en pantalla
+    display: '316\u00a0181\u00a09316'      // como se muestra en pantalla (espacios indivisibles)
   },
 
   prepTime: {
