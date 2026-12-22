@@ -38,6 +38,7 @@ const CONFIG = {
           desc: 'Carne premium, queso fundido, pan brioche sellado, cebolla caramelizada, lechuga y tomate fresco.',
           price: 18000,
           emoji: '🍔',
+          image: 'img/burger-artesanal.jpg',
           tag: 'La clásica'
         },
         {
@@ -46,6 +47,7 @@ const CONFIG = {
           desc: 'Carne premium, tocineta crujiente, cebolla caramelizada y pan brioche sellado.',
           price: 20000,
           emoji: '🍔',
+          image: 'img/burger-tocineta.jpg',
           tag: 'Más pedida'
         },
         {
@@ -54,6 +56,7 @@ const CONFIG = {
           desc: 'Dos carnes premium, doble queso, tocineta, cebolla caramelizada, lechuga y tomate en pan brioche.',
           price: 28000,
           emoji: '🍔',
+          image: 'img/burger-doble-carne.jpg',
           tag: 'Doble proteína'
         },
         {
@@ -62,6 +65,7 @@ const CONFIG = {
           desc: 'Carne jugosa en pan brioche, queso americano, tocineta crujiente y Doritos.',
           price: 26000,
           emoji: '🍔',
+          image: 'img/burger-americana.jpg',
           tag: 'Con Doritos'
         }
       ],
@@ -81,6 +85,7 @@ const CONFIG = {
           desc: 'Salchicha americana, papas mixtas (criollas y a la francesa) y queso fundido.',
           price: 12000,
           emoji: '🍟',
+          image: 'img/salchipapa-personal.jpg',
           tag: 'Tu antojo',
           // Selectores de cantidad de adiciones dentro de la tarjeta (0, 1 o 2)
           addons: [
@@ -106,6 +111,7 @@ const CONFIG = {
           desc: 'Para compartir: salchicha americana, papas mixtas (criollas y a la francesa), queso y tocineta.',
           price: 22000,
           emoji: '🍟',
+          image: 'img/salchipapa-especial.jpg',
           tag: 'Para compartir',
           addons: [
             {
@@ -491,7 +497,8 @@ function dishCardHTML(product) {
   return `<article class="dish-card" data-card="${product.id}">
     <div class="dish-art">
       ${product.tag ? `<span class="dish-tag">${escapeHTML(product.tag)}</span>` : ''}
-      <span class="dish-emoji" aria-hidden="true">${product.emoji || '🍽️'}</span>
+      ${product.image ? `<img class="dish-photo" src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.hidden=false;">` : ''}
+      <span class="dish-emoji" aria-hidden="true"${product.image ? ' hidden' : ''}>${product.emoji || '🍽️'}</span>
     </div>
     <div class="dish-body">
       <div class="dish-top">

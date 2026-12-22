@@ -587,10 +587,34 @@ h2 {
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 27px, rgba(232, 185, 104, .045) 27px 28px);
-  -webkit-mask-image: linear-gradient(180deg, transparent 5%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 5%, #000 55%, transparent 100%);
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(11, 8, 6, .28) 0%, transparent 24%, transparent 72%, rgba(13, 10, 7, .72) 100%),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgba(232, 185, 104, .04) 27px 28px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   opacity: .9;
+}
+
+.dish-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  filter: saturate(1.04) contrast(1.03);
+  -webkit-mask-image: radial-gradient(ellipse 88% 94% at 50% 50%, #000 56%, rgba(0, 0, 0, .78) 76%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 94% at 50% 50%, #000 56%, rgba(0, 0, 0, .78) 76%, transparent 100%);
+  transition: transform .5s cubic-bezier(.2, .8, .2, 1);
+}
+
+.dish-card:hover .dish-photo {
+  transform: scale(1.045);
 }
 
 .dish-emoji {
@@ -601,6 +625,8 @@ h2 {
   filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .6));
   transition: transform .4s cubic-bezier(.2, .8, .2, 1);
 }
+
+.dish-emoji[hidden] { display: none; }
 
 .dish-card:hover .dish-emoji {
   transform: translateY(-4px) scale(1.06) rotate(-3deg);
