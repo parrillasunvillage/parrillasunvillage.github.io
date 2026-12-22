@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 
@@ -111,14 +111,19 @@
 
           <div id="summaryList" class="ticket-list" aria-live="polite"></div>
 
+          <div class="ticket-location" id="ticketLocation" hidden>
+            <span class="ticket-location-label" id="ticketLocationLabel">Ubicación:</span>
+            <span class="ticket-location-value" id="ticketLocationValue"></span>
+          </div>
+
           <div class="ticket-extra" id="ticketHouseSauce" hidden>
             <span class="ticket-extra-label" id="ticketHouseSauceLabel"></span>
             <strong class="ticket-extra-amount" id="ticketHouseSauceAmount"></strong>
           </div>
 
-          <div class="ticket-sauces" id="summarySauces" hidden>
+          <div class="ticket-sauces is-all" id="summarySauces" hidden>
             <span class="ticket-sauces-label">Salsas:</span>
-            <span class="ticket-sauces-value">Con todas las salsas</span>
+            <span class="ticket-sauces-value">TODAS (Tomate, Mayonesa, Mostaza, Piña, BBQ, Leña, Ajo)</span>
           </div>
 
           <div class="ticket-total-row">
@@ -130,69 +135,122 @@
 
         <!-- Datos y envío -->
         <div class="checkout">
-          <div class="field">
-            <label for="house">Casa <span class="optional">(opcional)</span></label>
-            <input id="house" name="house" type="text" maxlength="40" autocomplete="off" placeholder="Ej: Casa A12, Casa B5, Casa C3...">
-          </div>
-
-          <div class="field">
-            <label for="otherCondo">¿Pedido de otro condominio cercano? <span class="optional">(opcional)</span></label>
-            <input id="otherCondo" name="otherCondo" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Condominio Los Pinos, Casa B4">
-          </div>
-
-          <div class="field sauces-field">
-            <label class="sauces-toggle" for="allSauces">
-              <input type="checkbox" id="allSauces" name="allSauces" aria-describedby="allSaucesHelp">
-              <span class="sauces-track" aria-hidden="true"><span class="sauces-dot"></span></span>
-              <span class="sauces-text">¿Con todas las salsas?</span>
-            </label>
-            <p class="sauces-help" id="allSaucesHelp">Elige tus salsas favoritas o activa 'Todas'.</p>
-
-            <div class="sauces-custom">
-              <button type="button" class="sauces-accordion" id="saucesAccordion" aria-expanded="false" aria-controls="saucesPanel">
-                <span class="sauces-accordion-label" id="saucesAccordionLabel">Personalizar salsas</span>
-                <span class="sauces-accordion-arrow" aria-hidden="true">▾</span>
-              </button>
-              <div class="sauces-panel" id="saucesPanel" hidden>
-                <div class="sauces-grid" id="saucesGrid" role="group" aria-label="Elige tus salsas"></div>
+          <!-- Bloque 1: Ubicación -->
+          <section class="checkout-card" aria-labelledby="checkoutBlock1Title">
+            <div class="checkout-card-head">
+              <span class="checkout-step-num" aria-hidden="true">1</span>
+              <div>
+                <h3 class="checkout-card-title" id="checkoutBlock1Title">1. Entrega en el condominio</h3>
+                <p class="checkout-card-sub">Pedidos dentro del condominio (sin costo extra de domicilio)</p>
               </div>
             </div>
-          </div>
 
-          <div class="field house-sauce-field" id="houseSauceField">
-            <p class="house-sauce-title">¿Quieres agregar salsa de la casa aparte?</p>
-            <p class="house-sauce-sub">Adicional +$2.500 COP c/u</p>
-            <div class="house-sauce-control">
-              <button type="button" class="house-sauce-btn" data-house-sauce-dec aria-label="Quitar una salsa de la casa">−</button>
-              <span class="house-sauce-qty" id="houseSauceQty" aria-live="polite">0</span>
-              <button type="button" class="house-sauce-btn" data-house-sauce-inc aria-label="Agregar una salsa de la casa">+</button>
-              <span class="house-sauce-subtotal" id="houseSauceSubtotal" aria-live="polite">$0</span>
+            <div class="location-main">
+              <h4 class="location-title">Entrega en Sun Village</h4>
+              <p class="location-sub">Pedidos dentro del condominio (sin costo extra de domicilio)</p>
+              <div class="field">
+                <label for="house">Casa <span class="optional">(opcional)</span></label>
+                <input id="house" name="house" type="text" maxlength="40" autocomplete="off" placeholder="Ej: Casa A12, Casa B5, Casa C3...">
+              </div>
             </div>
-          </div>
 
-          <div class="field">
-            <label for="notes">Notas para la cocina <span class="optional">(opcional)</span></label>
-            <textarea id="notes" name="notes" rows="4" maxlength="240" placeholder="Ej: sin cebolla, extra salsa, término bien cocido…"></textarea>
-          </div>
+            <div class="external-condo-box" id="externalCondoBox">
+              <label class="external-toggle" for="otherCondoEnabled">
+                <input type="checkbox" id="otherCondoEnabled" name="otherCondoEnabled">
+                <span class="external-check" aria-hidden="true">✓</span>
+                <span class="external-toggle-text">
+                  <strong>¿Es para otro condominio cercano?</strong>
+                  <span class="external-cost-badge">+ Costo adicional de domicilio</span>
+                </span>
+              </label>
 
-          <div class="prep-notice" role="note">
-            <span class="notice-icon" aria-hidden="true">⏱</span>
-            <div>
-              <strong>Tiempo aproximado de preparación</strong>
-              <p>30 a 45 minutos como máximo según pedidos pendientes.</p>
+              <div class="field external-field" id="otherCondoField" hidden>
+                <label for="otherCondo">Condominio y casa <span class="optional">(obligatorio si aplica)</span></label>
+                <input id="otherCondo" name="otherCondo" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Condominio Los Pinos, Casa B4" disabled>
+              </div>
+
+              <p class="external-warning" id="externalCondoWarning" role="note" hidden>⚠️ Domicilio externo: costo adicional a confirmar por WhatsApp</p>
             </div>
-          </div>
+          </section>
 
-          <button type="button" class="btn btn-whatsapp" id="sendWhatsapp">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 18.15h-.01c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.23 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.11-.22-.17-.47-.29z"/></svg>
-            <span>Enviar pedido por WhatsApp</span>
-          </button>
+          <!-- Bloque 2: Personalización -->
+          <section class="checkout-card" aria-labelledby="checkoutBlock2Title">
+            <div class="checkout-card-head">
+              <span class="checkout-step-num" aria-hidden="true">2</span>
+              <div>
+                <h3 class="checkout-card-title" id="checkoutBlock2Title">2. Personaliza tu pedido</h3>
+              </div>
+            </div>
 
-          <button type="button" class="btn btn-ghost" data-goto="1">
-            <span aria-hidden="true">←</span> Volver y editar el pedido
-          </button>
+            <div class="field sauces-field">
+              <label class="sauces-toggle" for="allSauces">
+                <input type="checkbox" id="allSauces" name="allSauces">
+                <span class="sauces-track" aria-hidden="true"><span class="sauces-dot"></span></span>
+                <span class="sauces-text">¿Con todas las salsas?</span>
+              </label>
 
-          <p class="fineprint">Se abrirá WhatsApp con tu pedido listo para confirmar. No se realiza ningún cobro desde esta pantalla.</p>
+              <div class="sauces-all-card" id="saucesAllCard">
+                <p class="sauces-status is-success" id="saucesAllStatus" role="status">✅ Todas las salsas incluidas (7): Tomate, Mayonesa, Mostaza, Piña, BBQ, Leña, Ajo</p>
+                <button type="button" class="sauces-customize-btn" id="customizeSaucesBtn">Personalizar salsas</button>
+              </div>
+
+              <div class="sauces-custom" id="saucesCustom" hidden>
+                <p class="sauces-status is-custom" id="saucesStatus" role="status"></p>
+                <button type="button" class="sauces-accordion" id="saucesAccordion" aria-expanded="false" aria-controls="saucesPanel">
+                  <span class="sauces-accordion-label" id="saucesAccordionLabel">Elegir salsas manualmente</span>
+                  <span class="sauces-accordion-arrow" aria-hidden="true">▾</span>
+                </button>
+                <div class="sauces-panel" id="saucesPanel" hidden>
+                  <div class="sauces-grid" id="saucesGrid" role="group" aria-label="Elige tus salsas"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field house-sauce-field" id="houseSauceField">
+              <p class="house-sauce-title">¿Quieres agregar salsa de la casa aparte?</p>
+              <p class="house-sauce-sub">Adicional +$2.500 COP c/u</p>
+              <div class="house-sauce-control">
+                <button type="button" class="house-sauce-btn" data-house-sauce-dec aria-label="Quitar una salsa de la casa">−</button>
+                <span class="house-sauce-qty" id="houseSauceQty" aria-live="polite">0</span>
+                <button type="button" class="house-sauce-btn" data-house-sauce-inc aria-label="Agregar una salsa de la casa">+</button>
+                <span class="house-sauce-subtotal" id="houseSauceSubtotal" aria-live="polite">$0</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="notes">Notas para la cocina <span class="optional">(opcional)</span></label>
+              <textarea id="notes" name="notes" rows="4" maxlength="240" placeholder="Ej: sin cebolla, extra salsa, término bien cocido…"></textarea>
+            </div>
+          </section>
+
+          <!-- Bloque 3: Confirmación -->
+          <section class="checkout-card" aria-labelledby="checkoutBlock3Title">
+            <div class="checkout-card-head">
+              <span class="checkout-step-num" aria-hidden="true">3</span>
+              <div>
+                <h3 class="checkout-card-title" id="checkoutBlock3Title">3. Confirma y envía</h3>
+              </div>
+            </div>
+
+            <div class="prep-notice" role="note">
+              <span class="notice-icon" aria-hidden="true">⏱</span>
+              <div>
+                <strong>Tiempo aproximado de preparación:</strong>
+                <p>30 a 45 minutos como máximo según pedidos pendientes.</p>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-whatsapp" id="sendWhatsapp">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 18.15h-.01c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.23 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.11-.22-.17-.47-.29z"/></svg>
+              <span>Enviar pedido por WhatsApp</span>
+            </button>
+
+            <button type="button" class="btn btn-ghost" data-goto="1">
+              <span aria-hidden="true">←</span> Volver y editar el pedido
+            </button>
+
+            <p class="fineprint">Se abrirá WhatsApp con tu pedido listo para confirmar. No se realiza ningún cobro desde esta pantalla.</p>
+          </section>
         </div>
       </div>
     </section>
@@ -248,6 +306,6 @@
     <p style="padding:24px;text-align:center;color:#f4ecdf">Activa JavaScript para usar el kiosko de pedidos de Parrilla Sun Village.</p>
   </noscript>
 
-  <script src="app.js?v=7" defer></script>
+  <script src="app.js?v=8" defer></script>
 </body>
 </html>

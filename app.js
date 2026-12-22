@@ -177,7 +177,7 @@ const state = {
   step: 1,
   cart: {},                               // { idProducto: { qty, bacon?, meat? } } · cantidades de adiciones
   options: { s1: { bacon: 0, meat: 0 }, s2: { meat: 0 } }, // adiciones elegidas antes de agregar el producto
-  fields: { house: '', otherCondo: '', notes: '' },
+  fields: { house: '', otherCondo: '', otherCondoEnabled: false, notes: '' },
   allSauces: true,
   selectedSauces: [...SAUCES],
   houseSauceQty: 0
@@ -187,10 +187,38 @@ function houseSauceSubtotal() {
   return Math.max(0, Number(state.houseSauceQty) || 0) * CONFIG.houseSauce.price;
 }
 
-function sauceSummaryText() {
-  if (state.allSauces) return `Todas (${SAUCES.join(', ')})`;
-  const picked = SAUCES.filter(name => state.selectedSauces.includes(name));
-  return picked.length ? picked.join(', ') : 'Sin salsas';
+function selectedSauceList() {
+  return SAUCES.filter(name => state.selectedSauces.includes(name));
+}
+
+function isOtherCondo() {
+  return Boolean(state.fields.otherCondoEnabled || String(state.fields.otherCondo || '').trim());
+}
+
+function sauceTicketInfo() {
+  if (state.allSauces) {
+    return {
+      mode: 'all',
+      label: 'Salsas:',
+      value: `TODAS (${SAUCES.join(', ')})`,
+      whatsapp: `*Salsas:* TODAS (${SAUCES.join(', ')})`
+    };
+  }
+  const picked = selectedSauceList();
+  if (picked.length) {
+    return {
+      mode: 'custom',
+      label: `Salsas elegidas (${picked.length}):`,
+      value: picked.join(', '),
+      whatsapp: `*Salsas elegidas (${picked.length}):* ${picked.join(', ')}`
+    };
+  }
+  return {
+    mode: 'none',
+    label: 'Salsas:',
+    value: 'SIN SALSAS',
+    whatsapp: '*Salsas:* SIN SALSAS'
+  };
 }
 
 /* ============================================================
@@ -352,6 +380,8 @@ function restoreState() {
       const legacyHouse = saved.fields.house !== undefined ? saved.fields.house : saved.fields.tower;
       state.fields.house = String(legacyHouse || '').slice(0, 40);
       state.fields.otherCondo = String(saved.fields.otherCondo || '').slice(0, 80);
+      // Si hay texto de otro condominio, la opción queda marcada (incluye datos guardados antes).
+      state.fields.otherCondoEnabled = Boolean(saved.fields.otherCondoEnabled) || Boolean(state.fields.otherCondo.trim());
       state.fields.notes = String(saved.fields.notes || '').slice(0, 240);
     }
 
@@ -619,11 +649,24 @@ function syncSaucesToggle() {
   if (toggle) toggle.classList.toggle('is-active', checkbox.checked);
 }
 
+function setSaucesPanelOpen(open) {
+  const accordion = document.getElementById('saucesAccordion');
+  const panel = document.getElementById('saucesPanel');
+  if (!accordion || !panel) return;
+  accordion.setAttribute('aria-expanded', String(Boolean(open)));
+  panel.hidden = !open;
+}
+
 function renderSauces() {
   const grid = document.getElementById('saucesGrid');
-  if (!grid) return;
+  const picked = selectedSauceList();
+  const field = document.querySelector('.sauces-field');
+  const allCard = document.getElementById('saucesAllCard');
+  const allStatus = document.getElementById('saucesAllStatus');
+  const custom = document.getElementById('saucesCustom');
+  const customStatus = document.getElementById('saucesStatus');
 
-  if (!grid.children.length) {
+  if (grid && !grid.children.length) {
     grid.innerHTML = SAUCES.map(name => `
       <button type="button" class="sauce-chip" data-sauce="${escapeHTML(name)}" aria-pressed="false">
         <span class="sauce-chip-check" aria-hidden="true">✓</span>
@@ -631,19 +674,85 @@ function renderSauces() {
       </button>`).join('');
   }
 
-  grid.querySelectorAll('.sauce-chip').forEach(chip => {
-    const active = state.allSauces || state.selectedSauces.includes(chip.dataset.sauce);
-    chip.classList.toggle('is-active', active);
-    chip.setAttribute('aria-pressed', String(active));
-    chip.disabled = false;
-  });
+  if (grid) {
+    grid.querySelectorAll('.sauce-chip').forEach(chip => {
+      const active = state.allSauces || state.selectedSauces.includes(chip.dataset.sauce);
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+      chip.disabled = false;
+    });
+  }
+
+  if (field) field.classList.toggle('is-custom', !state.allSauces);
+  if (allCard) allCard.hidden = !state.allSauces;
+  if (allStatus) {
+    allStatus.textContent = `✅ Todas las salsas incluidas (${SAUCES.length}): ${SAUCES.join(', ')}`;
+  }
+  if (custom) {
+    custom.hidden = state.allSauces;
+    custom.classList.toggle('has-selection', picked.length > 0);
+  }
+  if (customStatus) {
+    customStatus.textContent = picked.length
+      ? `Salsas seleccionadas (${picked.length}): ${picked.join(', ')}`
+      : '⚠️ Sin salsas seleccionadas';
+    customStatus.classList.toggle('is-warning', picked.length === 0);
+  }
+
+  if (state.allSauces) setSaucesPanelOpen(false);
 
   const label = document.getElementById('saucesAccordionLabel');
   if (label) {
     if (state.allSauces) label.textContent = `Todas las salsas (${SAUCES.length})`;
-    else if (state.selectedSauces.length) label.textContent = `Personalizar salsas (${state.selectedSauces.length})`;
-    else label.textContent = 'Personalizar salsas';
+    else label.textContent = picked.length
+      ? `Salsas seleccionadas (${picked.length} de ${SAUCES.length})`
+      : 'Elegir salsas manualmente';
   }
+}
+
+function renderLocation() {
+  const locEl = document.getElementById('ticketLocation');
+  const labelEl = document.getElementById('ticketLocationLabel');
+  const valueEl = document.getElementById('ticketLocationValue');
+  if (!locEl || !labelEl || !valueEl) return;
+
+  const house = String(state.fields.house || '').trim();
+  const other = String(state.fields.otherCondo || '').trim();
+
+  locEl.classList.remove('is-external', 'is-internal');
+
+  if (isOtherCondo()) {
+    locEl.hidden = false;
+    locEl.classList.add('is-external');
+    labelEl.textContent = 'Ubicación:';
+    valueEl.textContent = `Otro condominio cercano - ${other || '(por confirmar)'} (Costo adicional de domicilio)`;
+  } else if (house) {
+    locEl.hidden = false;
+    locEl.classList.add('is-internal');
+    labelEl.textContent = 'Ubicación:';
+    valueEl.textContent = `Sun Village - ${house}`;
+  } else {
+    locEl.hidden = true;
+    labelEl.textContent = '';
+    valueEl.textContent = '';
+  }
+}
+
+function renderExternalCondo() {
+  const checkbox = document.getElementById('otherCondoEnabled');
+  const field = document.getElementById('otherCondoField');
+  const input = document.getElementById('otherCondo');
+  const box = document.getElementById('externalCondoBox');
+  const warning = document.getElementById('externalCondoWarning');
+  const enabled = Boolean(state.fields.otherCondoEnabled);
+  const hasText = Boolean(String(state.fields.otherCondo || '').trim());
+
+  if (checkbox) checkbox.checked = enabled;
+  if (field) field.hidden = !enabled;
+  if (input) input.disabled = !enabled;
+  if (box) box.classList.toggle('is-active', enabled);
+  if (warning) warning.hidden = !(enabled || hasText);
+  renderLocation();
 }
 
 /* ============================================================
@@ -658,11 +767,17 @@ function renderSummary() {
 
   const entries = cartEntries();
   renderHouseSauce();
+  renderLocation();
 
   if (saucesEl) {
     saucesEl.hidden = !entries.length;
+    const info = sauceTicketInfo();
+    const saucesLabel = saucesEl.querySelector('.ticket-sauces-label');
     const saucesValue = saucesEl.querySelector('.ticket-sauces-value');
-    if (saucesValue) saucesValue.textContent = sauceSummaryText();
+    if (saucesLabel) saucesLabel.textContent = info.label;
+    if (saucesValue) saucesValue.textContent = info.value;
+    saucesEl.classList.remove('is-all', 'is-custom', 'is-none');
+    saucesEl.classList.add(`is-${info.mode}`);
   }
 
   if (dateEl) {
@@ -893,19 +1008,23 @@ function buildOrderMessage(entries) {
   lines.push(`*TOTAL: ${money(cartTotal())} ${CONFIG.currency}*`);
   lines.push(`Unidades: ${units}`);
 
-  if (state.fields.otherCondo) {
-    lines.push(`*Ubicación:* Otro condominio cercano - ${state.fields.otherCondo}`);
-    if (state.fields.house) {
-      lines.push(`*Casa (Sun Village):* ${state.fields.house}`);
+  const house = String(state.fields.house || '').trim();
+  const otherCondo = String(state.fields.otherCondo || '').trim();
+  if (isOtherCondo()) {
+    lines.push(`*Ubicación:* Otro condominio cercano - ${otherCondo || '(por confirmar)'} (Costo adicional de domicilio)`);
+    if (house) {
+      lines.push(`*Casa (Sun Village):* ${house}`);
     }
-  } else if (state.fields.house) {
-    lines.push(`*Casa (Sun Village):* ${state.fields.house}`);
+  } else if (house) {
+    lines.push(`*Ubicación:* Casa (Sun Village) - ${house}`);
+  } else {
+    lines.push('*Ubicación:* Sun Village (casa por confirmar)');
   }
 
-  lines.push(`*Salsas:* ${sauceSummaryText()}`);
+  lines.push(sauceTicketInfo().whatsapp);
 
   if (state.houseSauceQty > 0) {
-    lines.push(`*Adicional:* ${CONFIG.houseSauce.name} x${state.houseSauceQty} — ${money(houseSauceSubtotal())}`);
+    lines.push(`*Salsa de la casa extra:* ${CONFIG.houseSauce.name} x${state.houseSauceQty} — ${money(houseSauceSubtotal())}`);
   }
 
   if (state.fields.notes) {
@@ -922,11 +1041,15 @@ function buildOrderMessage(entries) {
 function sendWhatsApp() {
   const houseEl = document.getElementById('house');
   const otherCondoEl = document.getElementById('otherCondo');
+  const otherCondoEnabledEl = document.getElementById('otherCondoEnabled');
   const notesEl = document.getElementById('notes');
   const saucesEl = document.getElementById('allSauces');
 
   state.fields.house = houseEl ? houseEl.value.trim().slice(0, 40) : state.fields.house;
   state.fields.otherCondo = otherCondoEl ? otherCondoEl.value.trim().slice(0, 80) : state.fields.otherCondo;
+  if (otherCondoEnabledEl) {
+    state.fields.otherCondoEnabled = Boolean(otherCondoEnabledEl.checked);
+  }
   state.fields.notes = notesEl ? notesEl.value.trim().slice(0, 240) : state.fields.notes;
   if (saucesEl) {
     state.allSauces = Boolean(saucesEl.checked);
@@ -1010,6 +1133,7 @@ function bindEvents() {
   const sendBtn = document.getElementById('sendWhatsapp');
   const house = document.getElementById('house');
   const otherCondo = document.getElementById('otherCondo');
+  const otherCondoEnabled = document.getElementById('otherCondoEnabled');
   const notes = document.getElementById('notes');
   const sauces = document.getElementById('allSauces');
 
@@ -1033,13 +1157,28 @@ function bindEvents() {
   if (house) {
     house.addEventListener('input', () => {
       state.fields.house = house.value.slice(0, 40);
+      renderLocation();
       persist();
+    });
+  }
+
+  if (otherCondoEnabled) {
+    otherCondoEnabled.addEventListener('change', () => {
+      state.fields.otherCondoEnabled = Boolean(otherCondoEnabled.checked);
+      if (!state.fields.otherCondoEnabled) {
+        state.fields.otherCondo = '';
+        if (otherCondo) otherCondo.value = '';
+      }
+      renderExternalCondo();
+      persist();
+      if (state.fields.otherCondoEnabled && otherCondo) otherCondo.focus();
     });
   }
 
   if (otherCondo) {
     otherCondo.addEventListener('input', () => {
       state.fields.otherCondo = otherCondo.value.slice(0, 80);
+      renderExternalCondo();
       persist();
     });
   }
@@ -1054,9 +1193,28 @@ function bindEvents() {
   if (sauces) {
     sauces.addEventListener('change', () => {
       state.allSauces = sauces.checked;
-      if (state.allSauces) state.selectedSauces = [...SAUCES];
+      if (state.allSauces) {
+        state.selectedSauces = [...SAUCES];
+      } else {
+        // Al pasar a selección manual se conservan todas marcadas para quitar las que no se quieran.
+        if (!state.selectedSauces.length) state.selectedSauces = [...SAUCES];
+      }
       syncSaucesToggle();
       renderSauces();
+      setSaucesPanelOpen(!state.allSauces);
+      persist();
+      if (state.step === 3) renderSummary();
+    });
+  }
+
+  const customizeSaucesBtn = document.getElementById('customizeSaucesBtn');
+  if (customizeSaucesBtn) {
+    customizeSaucesBtn.addEventListener('click', () => {
+      state.allSauces = false;
+      if (!state.selectedSauces.length) state.selectedSauces = [...SAUCES];
+      syncSaucesToggle();
+      renderSauces();
+      setSaucesPanelOpen(true);
       persist();
       if (state.step === 3) renderSummary();
     });
@@ -1067,8 +1225,7 @@ function bindEvents() {
   if (saucesAccordion && saucesPanel) {
     saucesAccordion.addEventListener('click', () => {
       const expanded = saucesAccordion.getAttribute('aria-expanded') === 'true';
-      saucesAccordion.setAttribute('aria-expanded', String(!expanded));
-      saucesPanel.hidden = expanded;
+      setSaucesPanelOpen(!expanded);
     });
   }
 
@@ -1108,13 +1265,15 @@ function restoreFieldValues() {
   const house = document.getElementById('house');
   const otherCondo = document.getElementById('otherCondo');
   const notes = document.getElementById('notes');
-  const sauces = document.getElementById('allSauces');
   if (house) house.value = state.fields.house;
   if (otherCondo) otherCondo.value = state.fields.otherCondo;
   if (notes) notes.value = state.fields.notes;
+  renderExternalCondo();
   syncSaucesToggle();
   renderSauces();
+  if (!state.allSauces) setSaucesPanelOpen(true);
   renderHouseSauce();
+  renderLocation();
 }
 
 function updateContactLinks() {
