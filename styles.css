@@ -662,7 +662,14 @@ h2 {
   color: var(--muted);
 }
 
-/* Selector de adiciones (tocineta 0, 1 o 2) */
+/* Selectores de adiciones (tocineta y carne, de 0 a 2) */
+.addon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .addon-box {
   display: flex;
   align-items: center;
@@ -1243,7 +1250,8 @@ h2 {
   letter-spacing: .02em;
   color: var(--ember);
   vertical-align: 1px;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
 }
 
 .ticket-unit {
@@ -2281,6 +2289,8 @@ h2 {
   .footer-schedule { font-size: .64rem; padding: 7px 10px; gap: 5px; }
 
   .dish-body { padding: 15px; }
+  .addon-box { padding: 9px 10px; gap: 7px 8px; }
+  .addon-label { flex-basis: 100%; }
   .bar-count { display: none; }
   .step-chip { padding: 6px; }
   .step-line { max-width: none; }

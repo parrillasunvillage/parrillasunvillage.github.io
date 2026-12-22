@@ -82,14 +82,23 @@ const CONFIG = {
           price: 12000,
           emoji: '🍟',
           tag: 'Tu antojo',
-          // Selector de cantidad de adiciones dentro de la tarjeta (0, 1 o 2)
-          addon: {
-            id: 'bacon',
-            label: 'Adición de tocineta',
-            short: 'tocineta',
-            price: 3000,
-            max: 2
-          }
+          // Selectores de cantidad de adiciones dentro de la tarjeta (0, 1 o 2)
+          addons: [
+            {
+              id: 'bacon',
+              label: 'Adición de tocineta',
+              short: 'tocineta',
+              price: 3000,
+              max: 2
+            },
+            {
+              id: 'meat',
+              label: 'Adición de carne',
+              short: 'carne',
+              price: 8000,
+              max: 2
+            }
+          ]
         },
         {
           id: 's2',
@@ -97,7 +106,16 @@ const CONFIG = {
           desc: 'Para compartir: salchicha americana, papas mixtas (criollas y a la francesa), queso y tocineta.',
           price: 22000,
           emoji: '🍟',
-          tag: 'Para compartir'
+          tag: 'Para compartir',
+          addons: [
+            {
+              id: 'meat',
+              label: 'Adición de carne',
+              short: 'carne',
+              price: 8000,
+              max: 2
+            }
+          ]
         }
       ]
     }
@@ -157,8 +175,8 @@ const SAUCES = ['Tomate', 'Mayonesa', 'Mostaza', 'Piña', 'BBQ', 'Leña', 'Ajo']
 
 const state = {
   step: 1,
-  cart: {},                               // { idProducto: { qty, bacon } } · bacon = nº de adiciones (0 a máx.)
-  options: { s1: 0 },                     // adiciones elegidas antes de agregar el producto
+  cart: {},                               // { idProducto: { qty, bacon?, meat? } } · cantidades de adiciones
+  options: { s1: { bacon: 0, meat: 0 }, s2: { meat: 0 } }, // adiciones elegidas antes de agregar el producto
   fields: { house: '', otherCondo: '', notes: '' },
   allSauces: true,
   selectedSauces: [...SAUCES],
@@ -196,22 +214,66 @@ function normalizeAddonCount(value, max = 1) {
   return Math.min(count, Math.max(0, max));
 }
 
-function getAddonCount(id) {
+function getAddons(product) {
+  if (!product) return [];
+  if (Array.isArray(product.addons)) return product.addons;
+  return product.addon ? [product.addon] : [];
+}
+
+function getAddonDef(product, addonId) {
+  return getAddons(product).find(addon => addon.id === addonId) || null;
+}
+
+function normalizeAddonOptions(product, raw) {
+  const result = {};
+  const addons = getAddons(product);
+  addons.forEach(addon => {
+    const max = addon.max ?? 1;
+    let value = 0;
+    if (raw && typeof raw === 'object') {
+      value = raw[addon.id];
+    } else if (raw !== undefined && addon === addons[0]) {
+      // Compatibilidad con el formato anterior: un número equivalía a las adiciones del primer modificador.
+      value = raw;
+    }
+    result[addon.id] = normalizeAddonCount(value, max);
+  });
+  return result;
+}
+
+function getAddonCount(id, addonId) {
   const product = PRODUCTS.get(id);
+  const addon = getAddonDef(product, addonId);
+  if (!addon) return 0;
   const line = state.cart[id];
-  const raw = line ? line.bacon : state.options[id];
-  return normalizeAddonCount(raw, product && product.addon ? product.addon.max : 0);
+  const source = line || state.options[id];
+  const raw = source && typeof source === 'object' ? source[addon.id] : 0;
+  return normalizeAddonCount(raw, addon.max ?? 1);
+}
+
+function addonSummaryParts(product, line) {
+  return getAddons(product).reduce((parts, addon) => {
+    const count = normalizeAddonCount(line ? line[addon.id] : 0, addon.max ?? 1);
+    if (count > 0) parts.push(`+${count} ${addon.short}`);
+    return parts;
+  }, []);
+}
+
+function addonSummaryText(product, line) {
+  return addonSummaryParts(product, line).join(', ');
 }
 
 function unitPrice(id) {
   const product = PRODUCTS.get(id);
   const line = state.cart[id];
   if (!product) return 0;
-  const addonCount = product.addon && line
-    ? normalizeAddonCount(line.bacon, product.addon.max)
+  const addonsPrice = line
+    ? getAddons(product).reduce((sum, addon) => {
+        const count = normalizeAddonCount(line[addon.id], addon.max ?? 1);
+        return sum + count * addon.price;
+      }, 0)
     : 0;
-  const addonPrice = product.addon ? addonCount * product.addon.price : 0;
-  return product.price + addonPrice;
+  return product.price + addonsPrice;
 }
 
 function cartTotal() {
@@ -269,10 +331,10 @@ function restoreState() {
         const product = PRODUCTS.get(id);
         if (!product || !item || !Number.isFinite(Number(item.qty))) return;
         const qty = Math.max(1, Math.min(99, Math.floor(Number(item.qty))));
+        // Normaliza también el formato anterior (true/false o número) a cantidades de adiciones.
         state.cart[id] = {
           qty,
-          // Normaliza también el formato anterior (true/false) a cantidad de adiciones.
-          bacon: product.addon ? normalizeAddonCount(item.bacon, product.addon.max) : 0
+          ...normalizeAddonOptions(product, item)
         };
       });
     }
@@ -281,9 +343,7 @@ function restoreState() {
       Object.keys(saved.options).forEach(id => {
         const product = PRODUCTS.get(id);
         if (!product) return;
-        state.options[id] = product.addon
-          ? normalizeAddonCount(saved.options[id], product.addon.max)
-          : 0;
+        state.options[id] = normalizeAddonOptions(product, saved.options[id]);
       });
     }
 
@@ -376,17 +436,24 @@ function qtyHTML(id, variant = '') {
 }
 
 function addonSelectorHTML(product) {
-  const { id, addon } = product;
-  const max = addon.max ?? 1;
-  const short = escapeHTML(addon.short || addon.label);
+  const { id } = product;
+  const addons = getAddons(product);
+  if (!addons.length) return '';
 
-  return `<div class="addon-box" data-addon-box="${id}">
-    <span class="addon-label" id="addon-label-${id}">${escapeHTML(addon.label)} <b>(+${money(addon.price)} c/u, máx. ${max})</b></span>
-    <div class="addon-stepper" role="group" aria-labelledby="addon-label-${id}">
-      <button type="button" class="addon-btn" data-addon-dec="${id}" aria-label="Quitar una adición de ${short}">−</button>
-      <span class="addon-count" data-addon-count="${id}">0</span>
-      <button type="button" class="addon-btn addon-btn-plus" data-addon-inc="${id}" aria-label="Agregar una adición de ${short}">+</button>
-    </div>
+  return `<div class="addon-list">
+    ${addons.map(addon => {
+      const max = addon.max ?? 1;
+      const short = escapeHTML(addon.short || addon.label);
+      const labelId = `addon-label-${id}-${addon.id}`;
+      return `<div class="addon-box" data-addon-box="${id}" data-addon-id="${addon.id}">
+        <span class="addon-label" id="${labelId}">${escapeHTML(addon.label)} <b>(+${money(addon.price)} c/u, máx. ${max})</b></span>
+        <div class="addon-stepper" role="group" aria-labelledby="${labelId}">
+          <button type="button" class="addon-btn" data-addon-dec="${id}" data-addon-id="${addon.id}" aria-label="Quitar una adición de ${short}">−</button>
+          <span class="addon-count" data-addon-count="${id}" data-addon-id="${addon.id}">0</span>
+          <button type="button" class="addon-btn addon-btn-plus" data-addon-inc="${id}" data-addon-id="${addon.id}" aria-label="Agregar una adición de ${short}">+</button>
+        </div>
+      </div>`;
+    }).join('')}
   </div>`;
 }
 
@@ -402,7 +469,7 @@ function dishCardHTML(product) {
         <span class="dish-price">${money(product.price)}</span>
       </div>
       <p class="dish-desc">${escapeHTML(product.desc)}</p>
-      ${product.addon ? addonSelectorHTML(product) : ''}
+      ${addonSelectorHTML(product)}
       <div class="dish-foot">
         <div class="qty-host" data-qty-host="${product.id}"></div>
       </div>
@@ -469,18 +536,21 @@ function refreshCartUI() {
 
   document.querySelectorAll('[data-addon-box]').forEach(box => {
     const id = box.dataset.addonBox;
+    const addonId = box.dataset.addonId;
     const product = PRODUCTS.get(id);
-    const max = product && product.addon ? product.addon.max ?? 1 : 1;
+    const addon = getAddonDef(product, addonId);
+    const max = addon ? addon.max ?? 1 : 1;
+    const count = getAddonCount(id, addonId);
 
-    box.classList.toggle('is-active', getAddonCount(id) > 0);
+    box.classList.toggle('is-active', count > 0);
     box.querySelectorAll('[data-addon-dec]').forEach(btn => {
-      btn.disabled = getAddonCount(id) <= 0;
+      btn.disabled = count <= 0;
     });
     box.querySelectorAll('[data-addon-inc]').forEach(btn => {
-      btn.disabled = getAddonCount(id) >= max;
+      btn.disabled = count >= max;
     });
     box.querySelectorAll('[data-addon-count]').forEach(el => {
-      el.textContent = String(getAddonCount(id));
+      el.textContent = String(count);
     });
   });
 
@@ -616,11 +686,9 @@ function renderSummary() {
 
   list.innerHTML = entries.map(entry => {
     const { id, product, line, qty, unit } = entry;
-    const addonCount = product.addon
-      ? normalizeAddonCount(line.bacon, product.addon.max)
-      : 0;
-    const addonTag = addonCount > 0
-      ? `<span class="ticket-addon">(+${addonCount} ${escapeHTML(product.addon.short)})</span>`
+    const addonText = addonSummaryText(product, line);
+    const addonTag = addonText
+      ? `<span class="ticket-addon">(${escapeHTML(addonText)})</span>`
       : '';
 
     return `<div class="ticket-line">
@@ -731,11 +799,13 @@ function addProduct(id) {
   } else {
     state.cart[id] = {
       qty: 1,
-      bacon: product.addon ? normalizeAddonCount(state.options[id], product.addon.max) : 0
+      ...normalizeAddonOptions(product, state.options[id])
     };
   }
 
-  if (product.addon) state.options[id] = state.cart[id].bacon;
+  if (getAddons(product).length) {
+    state.options[id] = normalizeAddonOptions(product, state.cart[id]);
+  }
 
   refreshCartUI();
   if (state.step === 3) renderSummary();
@@ -753,7 +823,8 @@ function changeQty(id, delta) {
   line.qty = Math.max(0, Math.min(99, line.qty + delta));
 
   if (line.qty === 0) {
-    state.options[id] = normalizeAddonCount(line.bacon, 99);
+    const product = PRODUCTS.get(id);
+    state.options[id] = normalizeAddonOptions(product, line);
     delete state.cart[id];
   }
 
@@ -765,26 +836,36 @@ function changeQty(id, delta) {
   bumpTotal();
 }
 
-function changeAddon(id, delta) {
+function changeAddon(id, addonId, delta) {
   const product = PRODUCTS.get(id);
-  if (!product || !product.addon) return;
+  const addon = getAddonDef(product, addonId);
+  if (!product || !addon) return;
 
-  const max = product.addon.max ?? 1;
-  const current = getAddonCount(id);
+  const max = addon.max ?? 1;
+  const current = getAddonCount(id, addonId);
   const next = Math.max(0, Math.min(max, current + delta));
   if (next === current) return;
 
-  state.options[id] = next;
-  if (state.cart[id]) state.cart[id].bacon = next;
+  if (!state.options[id] || typeof state.options[id] !== 'object') {
+    state.options[id] = normalizeAddonOptions(product, state.options[id]);
+  }
+  state.options[id][addonId] = next;
+  if (state.cart[id]) {
+    state.cart[id] = {
+      ...state.cart[id],
+      ...normalizeAddonOptions(product, state.cart[id]),
+      [addonId]: next
+    };
+  }
 
   refreshCartUI();
   if (state.step === 3) renderSummary();
   bumpTotal();
 
   if (next === 0) {
-    showToast('Adición de tocineta retirada.', 1500);
+    showToast(`${addon.label} retirada.`, 1500);
   } else {
-    showToast(`Adición de tocineta x${next} (+${money(next * product.addon.price)})`, 1600);
+    showToast(`${addon.label} x${next} (+${money(next * addon.price)})`, 1600);
   }
 }
 
@@ -802,12 +883,8 @@ function buildOrderMessage(entries) {
   lines.push('------------------------------');
 
   entries.forEach(entry => {
-    const addonCount = entry.product.addon
-      ? normalizeAddonCount(entry.line.bacon, entry.product.addon.max)
-      : 0;
-    const extra = addonCount > 0
-      ? ` (+${addonCount} ${entry.product.addon.short})`
-      : '';
+    const addonText = addonSummaryText(entry.product, entry.line);
+    const extra = addonText ? ` (${addonText})` : '';
     lines.push(`• ${entry.qty} x ${entry.product.name}${extra}`);
     lines.push(`   ${money(entry.unit)} c/u  =  ${money(entry.subtotal)}`);
   });
@@ -897,13 +974,13 @@ function handleDocumentClick(event) {
 
   const addonInc = target.closest('[data-addon-inc]');
   if (addonInc) {
-    changeAddon(addonInc.dataset.addonInc, 1);
+    changeAddon(addonInc.dataset.addonInc, addonInc.dataset.addonId, 1);
     return;
   }
 
   const addonDec = target.closest('[data-addon-dec]');
   if (addonDec) {
-    changeAddon(addonDec.dataset.addonDec, -1);
+    changeAddon(addonDec.dataset.addonDec, addonDec.dataset.addonId, -1);
     return;
   }
 
